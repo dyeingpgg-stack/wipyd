@@ -602,7 +602,7 @@ function getKikcData() {
 const LIST_KEYS = ['wod', 'grm', 'plan', 'clp'];
 const LIST_TTL = 90;
 const LIST_CHUNK = 40000;
-const LIST_PREFIX = 'lst16_';
+const LIST_PREFIX = 'lst17_';
 
 // Membaca teks tanggal menjadi {y, m, d}; null jika bukan tanggal.
 // Format yyyy-mm-dd dikenali apa adanya. Untuk a/b/yyyy: mdy = true dibaca bulan/hari (MM/DD/YYYY), selain itu hari/bulan (DD/MM/YYYY).
@@ -2704,7 +2704,7 @@ function getWipKikc(kikcs, sinceIso) {   // sinceIso (opsional, yyyy-mm-dd): han
 function cariWod(query) {
   try {
     const qn = normQ_(query).trim();
-    const headers = ['KIKC', 'TANGGAL', 'NO BENANG', 'WARNA', 'KG', 'CONE', 'MESIN', 'SUPPLIER', 'KETERANGAN', 'NO DBB', 'TANGGAL BON', 'STATUS BON', 'STATUS WOD', 'STATUS'];
+    const headers = ['KIKC', 'TANGGAL', 'NO BENANG', 'WARNA', 'KG', 'CONE', 'MESIN', 'SUPPLIER', 'KETERANGAN', 'NO DBB', 'KODE RESEP', 'TANGGAL BON', 'STATUS BON', 'STATUS WOD', 'STATUS'];
     const out = { success: true, headers: headers, rows: [], matches: 0, truncated: false };
     if (!qn) return out;
     const rows = readList_(getWodSheet_(), WOD_LIST_FIRST_COL, WOD_LIST_WIDTH, [2, 0, 3, 4, 5, 6, 8, 10, 11, 14], function (r) {

@@ -1021,8 +1021,8 @@
       <div class="lstate" id="ikSA"></div>
       <div class="ik" id="ikWA" hidden>
         <div class="ik-grid">
-          <label>ID<input class="input" id="ikIdA" readonly value="Otomatis saat disimpan"></label>
-          <label>ENTRYDATE<input class="input" id="ikEdA" readonly></label>
+          <label hidden>ID<input class="input" id="ikIdA" readonly value="Otomatis saat disimpan"></label>
+          <label hidden>ENTRYDATE<input class="input" id="ikEdA" readonly></label>
           <label>TANGGAL (CELUP)<input class="input" id="ikTgA" type="date"></label>
           <label>KIKC<input class="input" id="ikKA" list="dlKikc" autocomplete="off" placeholder="Pilih / ketik KIKC"></label>
         <label>NO DBB<select class="input" id="ikBA" aria-label="No DBB"></select></label>
@@ -1040,13 +1040,13 @@
       <div class="lstate" id="ikSM"></div>
       <div class="ik" id="ikWM" hidden>
         <div class="ik-grid">
-          <label>ID<input class="input" id="ikIdM" readonly value="Otomatis saat disimpan"></label>
-          <label>ENTRYDATE<input class="input" id="ikEdM" readonly></label>
+          <label hidden>ID<input class="input" id="ikIdM" readonly value="Otomatis saat disimpan"></label>
+          <label hidden>ENTRYDATE<input class="input" id="ikEdM" readonly></label>
           <label>TANGGAL (CELUP)<input class="input" id="ikTgM" type="date"></label>
           <label>KIKC (opsional)<input class="input" id="ikKM" list="dlKikc" autocomplete="off" placeholder="Kosong atau pilih KIKC"></label>
         <label>NO DBB (opsional)<input class="input" id="ikBM" list="dlBon" autocomplete="off" placeholder="Kosong atau pilih No DBB"></label>
         <label>KODE RESEP (opsional)<input class="input" id="ikRM" list="dlRes" autocomplete="off" placeholder="Kosong atau pilih kode resep"></label>
-        <label>KEBUTUHAN (wajib)<input class="input" id="ikNM" autocomplete="off" placeholder="Mis. perbaikan warna, tambahan" maxlength="120"></label>
+        <label>KEBUTUHAN (wajib)<select class="input" id="ikNM" aria-label="Kebutuhan"><option value="">Pilih kebutuhan</option><option>Celup Baru</option><option>Celup Ulang</option><option>Celup Mutasi</option><option>Perbaikan</option><option>Cuci Mesin</option><option>RND</option><option>Lain-lain</option></select></label>
         </div>
         <div class="lnote" id="ikNtM"></div>
         <div class="table-wrap"><table><thead><tr><th>#</th><th>NAMA KIMIA</th><th>QTY (GRAM)</th><th>QTY (KG)</th><th></th></tr></thead><tbody id="ikTM"></tbody></table></div>
@@ -1909,14 +1909,14 @@
   function ikTable(m, rows) {
     var tb = $('#ikT' + m), h = '';
     if (m === 'A') {
-      rows.forEach(function (r, i) { h += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.item) + '</td><td>' + fmtId(r.gram, 2) + '</td><td>' + fmtId(r.gram / 1000, 3) + '</td></tr>'; });
-      if (rows.length) h += '<tr class="tot"><td></td><td>TOTAL</td><td>' + fmtId(ikTot(rows), 2) + '</td><td>' + fmtId(ikTot(rows) / 1000, 3) + '</td></tr>';
+      rows.forEach(function (r, i) { h += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.item) + '</td><td>' + fmtId(r.gram, 2) + '</td><td>' + fmtId(r.gram / 1000, 5) + '</td></tr>'; });
+      if (rows.length) h += '<tr class="tot"><td></td><td>TOTAL</td><td>' + fmtId(ikTot(rows), 2) + '</td><td>' + fmtId(ikTot(rows) / 1000, 5) + '</td></tr>';
     } else {
       rows.forEach(function (r, i) {
         h += '<tr><td>' + (i + 1) + '</td><td><input class="input ik-n" data-i="' + i + '" list="dlItem" value="' + esc(r.item) + '" placeholder="Nama kimia" autocomplete="off"></td>' +
-          '<td class="q"><input class="input ik-q" data-i="' + i + '" type="text" inputmode="decimal" value="' + (r.gram === '' || r.gram === undefined ? '' : esc(String(r.gram).replace('.', ','))) + '" placeholder="0"></td><td class="ik-kg" data-i="' + i + '">' + fmtId((parseFloat(r.gram) || 0) / 1000, 3) + '</td><td class="x"><button type="button" class="btn-sm ik-del" data-i="' + i + '" style="margin:0;min-height:34px;padding:0 10px" aria-label="Hapus item">&times;</button></td></tr>';
+          '<td class="q"><input class="input ik-q" data-i="' + i + '" type="text" inputmode="decimal" value="' + (r.gram === '' || r.gram === undefined ? '' : esc(String(r.gram).replace('.', ','))) + '" placeholder="0"></td><td class="ik-kg" data-i="' + i + '">' + fmtId((parseFloat(r.gram) || 0) / 1000, 5) + '</td><td class="x"><button type="button" class="btn-sm ik-del" data-i="' + i + '" style="margin:0;min-height:34px;padding:0 10px" aria-label="Hapus item">&times;</button></td></tr>';
       });
-      if (rows.length) h += '<tr class="tot"><td></td><td>TOTAL</td><td id="ikTotM">' + fmtId(ikTot(rows.map(function (r) { return { gram: parseFloat(r.gram) || 0 }; })), 2) + '</td><td id="ikTotMk">' + fmtId(ikTot(rows.map(function (r) { return { gram: parseFloat(r.gram) || 0 }; })) / 1000, 3) + '</td><td></td></tr>';
+      if (rows.length) h += '<tr class="tot"><td></td><td>TOTAL</td><td id="ikTotM">' + fmtId(ikTot(rows.map(function (r) { return { gram: parseFloat(r.gram) || 0 }; })), 2) + '</td><td id="ikTotMk">' + fmtId(ikTot(rows.map(function (r) { return { gram: parseFloat(r.gram) || 0 }; })) / 1000, 5) + '</td><td></td></tr>';
     }
     tb.innerHTML = h || '<tr><td colspan="5" style="text-align:center;color:var(--dim)">' + (m === 'A' ? 'Pilih KIKC dan No DBB untuk menampilkan kimia resep.' : 'Belum ada item. Pilih referensi atau tambah item.') + '</td></tr>';
   }
@@ -1963,7 +1963,7 @@
   }
   function ikMUpdTot() {
     var t = IK.M.rows.reduce(function (a, r) { return a + (parseFloat(r.gram) || 0); }, 0);
-    var a = $('#ikTotM'), b = $('#ikTotMk'); if (a) a.textContent = fmtId(t, 2); if (b) b.textContent = fmtId(t / 1000, 3);
+    var a = $('#ikTotM'), b = $('#ikTotMk'); if (a) a.textContent = fmtId(t, 2); if (b) b.textContent = fmtId(t / 1000, 5);
   }
   function ikReset(m) {
     if (m === 'A') { $('#ikKA').value = ''; ikAFill(); }
@@ -2059,7 +2059,7 @@
       if (t.classList.contains('ik-n')) { IK.M.rows[i].item = t.value; IK.M.rows[i].raw = ''; }
       else if (t.classList.contains('ik-q')) {
         IK.M.rows[i].gram = ikMNum(t.value);
-        var kg = $('#ikTM .ik-kg[data-i="' + i + '"]'); if (kg) kg.textContent = fmtId((parseFloat(IK.M.rows[i].gram) || 0) / 1000, 3);
+        var kg = $('#ikTM .ik-kg[data-i="' + i + '"]'); if (kg) kg.textContent = fmtId((parseFloat(IK.M.rows[i].gram) || 0) / 1000, 5);
         ikMUpdTot();
       }
     });
