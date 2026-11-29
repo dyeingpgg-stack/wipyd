@@ -374,6 +374,7 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
   td.l-s{font:600 15px var(--display);color:var(--cyan)}
   th.l-s0,td.l-s0{left:0}
   th.l-s1,td.l-s1{left:56px}
+  sup.mbn{display:inline-block;margin-left:6px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--rose);color:#fff;font:700 11px/18px var(--body);text-align:center;vertical-align:middle;position:static}
   th.nu,td.nu{width:56px;min-width:56px;max-width:56px;white-space:nowrap;box-sizing:border-box;text-align:center}
   td.l-s.nu{font:600 14px var(--body);color:var(--dim)}
   td.date{white-space:nowrap;color:var(--dim)}
@@ -2639,6 +2640,9 @@ var Code128 = (function () {
         var j = order[p], cell = r[j] === undefined || r[j] === null ? '' : r[j];
         if (j === alokJ) tr += '<td>' + alokSelect(cell, idx[start + i]) + '</td>';
         else if (sisa && j === iCel) { var sf = !psearch && m.sisaFrom && m.sisaFrom[String(r[iK] || '').replace(/\s+/g, ' ').trim().toUpperCase()]; tr += '<td' + cls(p, hd[j], true) + '><span class="tag-sisa"' + (sf ? ' title="Sisa dari Plan ' + esc(fmtDMY(sf)) + '"' : '') + '>Sisa Order</span></td>'; }
+        else if (wMulti && j === iK && cell && Object.keys(wMulti[dbbKey(cell)] || {}).length > 1) {
+          tr += '<td' + cls(p, hd[j], true) + '>' + esc(cell) + '<sup class="mbn" title="' + Object.keys(wMulti[dbbKey(cell)]).length + ' No DBB">' + Object.keys(wMulti[dbbKey(cell)]).length + '</sup></td>';
+        }
         else if (wMulti && (j === iWB || j === iWS) && cell && Object.keys(wMulti[dbbKey(r[iK])] || {}).length > 1) {
           var wst = String(r[iWS] || ''), wc = /^confirm/i.test(wst) ? 'var(--lime)' : /^cancel/i.test(wst) ? 'var(--rose)' : '';
           tr += '<td' + cls(p, hd[j], true) + '>' + (wc ? '<span style="color:' + wc + ';font-weight:700">' + esc(cell) + '</span>' : esc(cell)) + '</td>';
@@ -2959,19 +2963,20 @@ var Code128 = (function () {
   }
   /* ---------- Lot baru di sheet Plan setelah Create Plan: pemberitahuan + tombol Tambahkan (tanpa Create ulang; Plan, alokasi, dan status yang sudah ada tidak berubah) ---------- */
   var PN = { n: 0, busy: false, told: 0, date: '', open: false, list: [] };
-  function pnShow(n, list, dt, noPlan, hilang, listH) {
-    hilang = hilang || 0;
+  function pnShow(n, list, dt, noPlan, hilang, listH, target) {
+    hilang = hilang || 0; if (target !== undefined) PN.target = target;
     PN.n = n; PN.date = dt || ''; PN.list = list || []; PN.noPlan = !!noPlan; PN.h = hilang; PN.listH = listH || [];
     var tot = n + hilang;
     if (!tot) PN.open = false;
     var html = '';
     if (n > 0) {
       var names = (list || []).slice(0, 8).map(function (x) { return esc(x.kikc); }).join(', ') + (n > 8 ? ' dan ' + (n - 8) + ' lot lain' : '');
+      var tg = PN.target ? fmtDMY(PN.target) : '';
       html = noPlan
-        ? '<b>' + n + ' lot baru</b> di sheet Plan sejak Plan terakhir (belum ada Plan ' + esc(fmtDMY(dt)) + '): ' + names +
-          '<div class="nl-act"><button type="button" class="btn-sm primary" data-pn="create"><span>Create Plan</span></button><button type="button" class="btn-sm" data-pn="cek"><span>Cek lagi</span></button></div>'
+        ? '<b>' + n + ' lot baru</b> di sheet Plan sejak Plan terakhir' + (tg ? ' (' + esc(tg) + ')' : '') + ': ' + names +
+          '<div class="nl-act"><button type="button" class="btn-sm primary" data-pn="add"><span>Tambahkan ' + n + ' lot ke Plan' + (tg ? ' ' + esc(tg) : ' terakhir') + '</span></button></div>'
         : '<b>' + n + ' lot baru</b> di sheet Plan belum masuk Plan ' + esc(fmtDMY(dt)) + ': ' + names +
-          '<div class="nl-act"><button type="button" class="btn-sm primary" data-pn="add"><span>Tambahkan ' + n + ' lot</span></button><button type="button" class="btn-sm" data-pn="cek"><span>Cek lagi</span></button></div>';
+          '<div class="nl-act"><button type="button" class="btn-sm primary" data-pn="add"><span>Tambahkan ' + n + ' lot</span></button></div>';
     }
     if (hilang > 0) {
       var nh = (listH || []).slice(0, 8).map(function (x) { return esc(x.kikc); }).join(', ') + (hilang > 8 ? ' dan ' + (hilang - 8) + ' lot lain' : '');
@@ -2991,7 +2996,7 @@ var Code128 = (function () {
     PN.busy = true;
     gs('planBaruCek', dt, state.mode).then(function (r) {
       if (dt !== planCur()) return;
-      pnShow(r && r.success ? (r.baru || 0) : 0, (r && r.list) || [], dt, !!(r && r.noPlan), r && r.success ? (r.hilang || 0) : 0, (r && r.listHilang) || []);
+      pnShow(r && r.success ? (r.baru || 0) : 0, (r && r.list) || [], dt, !!(r && r.noPlan), r && r.success ? (r.hilang || 0) : 0, (r && r.listHilang) || [], (r && r.target) || '');
     }).catch(function () { /* pemeriksaan berikutnya mencoba lagi */ }).then(function () { PN.busy = false; });
   }
   function pnClick(e) {
@@ -3015,7 +3020,7 @@ var Code128 = (function () {
     var dt = PN.date; b.disabled = true;
     gs('planTambahBaru', dt, state.mode).then(function (r) {
       if (!r || r.error) throw new Error((r && r.error) || 'Server tidak mengembalikan data.');
-      toast((r.added || 0) + ' lot baru ditambahkan ke Plan ' + fmtDMY(dt) + '.', 'ok');
+      toast((r.added || 0) + ' lot baru ditambahkan ke Plan ' + fmtDMY(r.date || dt) + '.', 'ok');
       PN.told = 0; pnShow(0, [], dt);
       loadPlanDay(true);
     }).catch(function (er) { b.disabled = false; toast('Gagal menambahkan lot baru. ' + errMsg(er), 'err', 7000); });

@@ -738,6 +738,26 @@
   .lotcard .lc small{display:block;color:var(--dim);font-size:12px;margin-bottom:2px}.lotcard .lc span{font-weight:700;font-size:16px}
   .dim{color:var(--dim)}
 .erpc{cursor:pointer;text-decoration:underline dotted}
+  /* ---- Input Kimia ---- */
+  .ik{flex:1;min-height:0;overflow:auto;padding-bottom:24px}
+  .ik-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:12px}
+  .ik-grid label{display:block;font-size:12px;letter-spacing:.6px;font-weight:700;color:var(--dim);text-transform:uppercase}
+  .ik-grid .input{margin-top:6px;min-height:46px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text)}
+  .ik-grid .input[readonly]{opacity:.75}
+  .ik .table-wrap,.view.list .ik .table-wrap{flex:none;height:auto;min-height:0;max-height:52vh;margin-top:10px}
+  .ik td input.input{min-height:38px;padding:4px 10px;width:100%}
+  .ik td.q{width:150px}.ik td.x{width:46px;text-align:center}
+  .ik .tot td{font-weight:700;border-top:1px solid var(--edge-strong)}
+  .ik .ik-act{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 6px}
+  .ik .ik-act .btn-sm{margin:0}
+  .ik .btn-sm.primary{color:var(--ink-c);border-color:var(--cyan);background:linear-gradient(135deg,var(--cyan),var(--cyan-2))}
+  .ik .btn-sm:disabled{opacity:.5;cursor:not-allowed}
+  .ik h4{margin:22px 0 8px;font:700 13px var(--body);letter-spacing:.7px;text-transform:uppercase;color:var(--dim)}
+  .ik details.ikh{border:1px solid var(--edge);border-radius:12px;padding:8px 12px;margin-bottom:8px;background:var(--surface)}
+  .ik details.ikh summary{cursor:pointer;font-size:14px}
+  .ik details.ikh table{margin-top:8px;font-size:13px}
+  .ik .st-c{color:var(--lime);font-weight:700}.ik .st-x{color:var(--rose);font-weight:700}
+  html[data-mode="viewer"] .tab[data-grp="ik"],html[data-mode="pc"] .tab[data-grp="ik"]{display:none !important}
 </style>
 <style id="grpnavcss">
   .grpnav{display:flex;gap:4px;padding:3px;border:1px solid var(--edge);border-radius:14px;background:rgba(var(--w-rgb),.04);min-width:0;flex:0 1 auto}
@@ -996,6 +1016,47 @@
       <div class="lnote" id="nBooking"></div><div class="lstate" id="sBooking"></div>
       <div class="table-wrap hidden" id="wBooking"><table><thead><tr id="hBooking"></tr></thead><tbody id="bBooking"></tbody></table></div>
     </section>
+
+    <section class="view list" id="viewIkA" aria-label="Input Kimia Aktif">
+      <div class="lstate" id="ikSA"></div>
+      <div class="ik" id="ikWA" hidden>
+        <div class="ik-grid">
+          <label>ID<input class="input" id="ikIdA" readonly value="Otomatis saat disimpan"></label>
+          <label>ENTRYDATE<input class="input" id="ikEdA" readonly></label>
+          <label>TANGGAL (CELUP)<input class="input" id="ikTgA" type="date"></label>
+          <label>KIKC<input class="input" id="ikKA" list="dlKikc" autocomplete="off" placeholder="Pilih / ketik KIKC"></label>
+        <label>NO DBB<select class="input" id="ikBA" aria-label="No DBB"></select></label>
+        <label>KODE RESEP<input class="input" id="ikRA" readonly></label>
+        </div>
+        <div class="lnote" id="ikNtA"></div>
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>NAMA KIMIA</th><th>QTY (GRAM)</th><th>QTY (KG)</th></tr></thead><tbody id="ikTA"></tbody></table></div>
+        
+        <div class="ik-act"><button type="button" class="btn-sm primary" id="ikSvA">Simpan</button><button type="button" class="btn-sm" id="ikRsA">Kosongkan</button></div>
+        <h4>Riwayat terakhir</h4>
+        <div id="ikHA"></div>
+      </div>
+    </section>
+    <section class="view list" id="viewIkM" aria-label="Input Kimia Manual">
+      <div class="lstate" id="ikSM"></div>
+      <div class="ik" id="ikWM" hidden>
+        <div class="ik-grid">
+          <label>ID<input class="input" id="ikIdM" readonly value="Otomatis saat disimpan"></label>
+          <label>ENTRYDATE<input class="input" id="ikEdM" readonly></label>
+          <label>TANGGAL (CELUP)<input class="input" id="ikTgM" type="date"></label>
+          <label>KIKC (opsional)<input class="input" id="ikKM" list="dlKikc" autocomplete="off" placeholder="Kosong atau pilih KIKC"></label>
+        <label>NO DBB (opsional)<input class="input" id="ikBM" list="dlBon" autocomplete="off" placeholder="Kosong atau pilih No DBB"></label>
+        <label>KODE RESEP (opsional)<input class="input" id="ikRM" list="dlRes" autocomplete="off" placeholder="Kosong atau pilih kode resep"></label>
+        <label>KEBUTUHAN (wajib)<input class="input" id="ikNM" autocomplete="off" placeholder="Mis. perbaikan warna, tambahan" maxlength="120"></label>
+        </div>
+        <div class="lnote" id="ikNtM"></div>
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>NAMA KIMIA</th><th>QTY (GRAM)</th><th>QTY (KG)</th><th></th></tr></thead><tbody id="ikTM"></tbody></table></div>
+        <div class="ik-act"><button type="button" class="btn-sm" id="ikAddM">+ Tambah item</button></div>
+        <div class="ik-act"><button type="button" class="btn-sm primary" id="ikSvM">Simpan</button><button type="button" class="btn-sm" id="ikRsM">Kosongkan</button></div>
+        <h4>Riwayat terakhir</h4>
+        <div id="ikHM"></div>
+      </div>
+    </section>
+    <datalist id="dlKikc"></datalist><datalist id="dlBon"></datalist><datalist id="dlRes"></datalist><datalist id="dlItem"></datalist>
   </main>
 
   <!-- Tab bawah Page 3: tambahkan <button class="tab" data-view="..."> di sini -->
@@ -1004,6 +1065,7 @@
     <button type="button" class="tab" data-grp="lot" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Lot &amp; Bon</button>
     <button type="button" class="tab" data-grp="resep" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>Resep</button>
     <button type="button" class="tab" data-grp="mutasi" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 18V9M10 18V5M16 18v-7M22 18H2"/></svg>Mutasi</button>
+    <button type="button" class="tab" data-grp="ik" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>Input Kimia</button>
     <!-- Tab Kamus disembunyikan (section viewKamus tetap ada). -->
   </nav>
 
@@ -1144,7 +1206,7 @@
   var TABS = [];
   var PG = { resep: 1, conf: 1, open: 1, cek: 1, fin: 1 }, PAGED = { resep: 1, conf: 1, open: 1, cek: 1, fin: 1 }, mqW = window.matchMedia ? window.matchMedia('(min-width: 900px)') : null;
   function pageSize() { return mqW && mqW.matches ? 100 : 50; }
-  var KIM = { resep: null, conf: null, open: null, kamus: null, booking: null, mutasi: null, kritikal: null, cek: null, erp: null }, KQ = { lot: '' }, LOTSEL = '';
+  var KIM = { bon: null, resep: null, conf: null, open: null, kamus: null, booking: null, mutasi: null, kritikal: null, cek: null, erp: null }, KQ = { lot: '' }, LOTSEL = '';
   var MAXROWS = 300;
   function key(v) { return String(v || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
   var LABEL = {
@@ -1814,18 +1876,236 @@
     var c = e.target.closest ? e.target.closest('[data-lot]') : null;
     if (c) { LOTSEL = c.getAttribute('data-lot'); $('#qLot').value = LOTSEL; lotRender(); return; }
     var r = e.target.closest ? e.target.closest('[data-retry]') : null;
-    if (r) { var k = r.getAttribute('data-retry'); KIM.resep = KIM.conf = KIM.open = KIM.kamus = KIM.booking = null; showView(k); }
+    if (r) { var k = r.getAttribute('data-retry'); KIM.resep = KIM.conf = KIM.open = KIM.kamus = KIM.booking = KIM.bon = null; IK.ready = false; showView(k); }
   });
-  var VIEWS = { lot: 'Lot', resep: 'Resep', conf: 'Conf', open: 'Open', fin: 'Fin', kamus: 'Kamus', booking: 'Booking', rencana: 'Rencana', real: 'Real', mutasi: 'Mutasi', kritikal: 'Kritikal', cek: 'Cek' }, curView = 'booking';
+
+  /* ---------- Input Kimia (Aktif = dari lot/bon, Manual = bebas) ---------- */
+  var IK = { byK: {}, byB: {}, recs: {}, recFirst: {}, items: {}, hist: null, A: null, M: { rows: [] }, busy: false };
+  function ikPrep() {
+    IK.byK = {}; IK.byB = {}; IK.recs = {}; IK.recFirst = {}; IK.items = {};
+    ((KIM.bon && KIM.bon.rows) || []).forEach(function (r) {
+      var k = kc(r[0]); if (!k) return;
+      var o = { kikc: r[0], rec: r[1], bon: r[2], st: r[3] };
+      (IK.byK[k] = IK.byK[k] || []).push(o);
+      if (r[2] && (!IK.byB[kc(r[2])] || o.st === 'Confirmed')) IK.byB[kc(r[2])] = o;
+      var rk = kc(r[1]); if (rk) { IK.recs[rk] = r[1]; if (!IK.recFirst[rk] || (o.st === 'Confirmed' && IK.recFirst[rk].st !== 'Confirmed')) IK.recFirst[rk] = o; }
+    });
+    Object.keys(IK.byK).forEach(function (k) { IK.byK[k].sort(function (a, b) { return (a.st === 'Confirmed' ? 0 : 1) - (b.st === 'Confirmed' ? 0 : 1); }); });
+    ((KIM.kamus && KIM.kamus.rows) || []).forEach(function (r) { var n = String(r[2] || '').replace(/\s+/g, ' ').trim(); if (n && !IK.items[key(n)]) IK.items[key(n)] = n; });
+    var opt = function (a) { return a.map(function (x) { return '<option value="' + esc(x) + '">'; }).join(''); };
+    $('#dlKikc').innerHTML = opt(Object.keys(IK.byK).map(function (k) { return IK.byK[k][0].kikc; }));
+    $('#dlBon').innerHTML = opt(Object.keys(IK.byB).map(function (k) { return IK.byB[k].bon; }));
+    $('#dlRes').innerHTML = opt(Object.keys(IK.recs).map(function (k) { return IK.recs[k]; }));
+    $('#dlItem').innerHTML = opt(Object.keys(IK.items).map(function (k) { return IK.items[k]; }));
+  }
+  /* kimia yang dipakai resep sebuah lot: KIKC + kode resep (awalan boleh beda panjang), no DBB diutamakan */
+  function ikChem(kk, rec, bon) {
+    var ix = resepIndex(), R = KIM.resep.rows, idx = ix.byK[kk] || [], rk = kc(rec), bb = kc(bon);
+    var kand = idx.filter(function (i) { return prefSama(kc(R[i][2]), rk); });
+    var tepat = kand.filter(function (i) { return kc(R[i][1]) === bb; });
+    return (tepat.length ? tepat : kand).map(function (i) { return { item: R[i][4] || R[i][3], raw: R[i][3], gram: numId(R[i][5]) }; });
+  }
+  function ikTot(rows) { return rows.reduce(function (a, r) { return a + (isFinite(r.gram) ? r.gram : 0); }, 0); }
+  function ikTable(m, rows) {
+    var tb = $('#ikT' + m), h = '';
+    if (m === 'A') {
+      rows.forEach(function (r, i) { h += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.item) + '</td><td>' + fmtId(r.gram, 2) + '</td><td>' + fmtId(r.gram / 1000, 3) + '</td></tr>'; });
+      if (rows.length) h += '<tr class="tot"><td></td><td>TOTAL</td><td>' + fmtId(ikTot(rows), 2) + '</td><td>' + fmtId(ikTot(rows) / 1000, 3) + '</td></tr>';
+    } else {
+      rows.forEach(function (r, i) {
+        h += '<tr><td>' + (i + 1) + '</td><td><input class="input ik-n" data-i="' + i + '" list="dlItem" value="' + esc(r.item) + '" placeholder="Nama kimia" autocomplete="off"></td>' +
+          '<td class="q"><input class="input ik-q" data-i="' + i + '" type="text" inputmode="decimal" value="' + (r.gram === '' || r.gram === undefined ? '' : esc(String(r.gram).replace('.', ','))) + '" placeholder="0"></td><td class="ik-kg" data-i="' + i + '">' + fmtId((parseFloat(r.gram) || 0) / 1000, 3) + '</td><td class="x"><button type="button" class="btn-sm ik-del" data-i="' + i + '" style="margin:0;min-height:34px;padding:0 10px" aria-label="Hapus item">&times;</button></td></tr>';
+      });
+      if (rows.length) h += '<tr class="tot"><td></td><td>TOTAL</td><td id="ikTotM">' + fmtId(ikTot(rows.map(function (r) { return { gram: parseFloat(r.gram) || 0 }; })), 2) + '</td><td id="ikTotMk">' + fmtId(ikTot(rows.map(function (r) { return { gram: parseFloat(r.gram) || 0 }; })) / 1000, 3) + '</td><td></td></tr>';
+    }
+    tb.innerHTML = h || '<tr><td colspan="5" style="text-align:center;color:var(--dim)">' + (m === 'A' ? 'Pilih KIKC dan No DBB untuk menampilkan kimia resep.' : 'Belum ada item. Pilih referensi atau tambah item.') + '</td></tr>';
+  }
+  function ikNote(m, t, bad) { var n = $('#ikNt' + m); n.textContent = t || ''; n.style.color = bad ? 'var(--rose)' : ''; }
+  /* ----- Aktif ----- */
+  function ikAFill() {
+    var k = kc($('#ikKA').value), sel = $('#ikBA'), list = IK.byK[k] || [];
+    sel.innerHTML = list.length ? list.map(function (o, i) { return '<option value="' + i + '">' + esc(o.bon + '  ·  ' + o.st) + '</option>'; }).join('') : '<option value="">-</option>';
+    ikAShow();
+  }
+  function ikAShow() {
+    var k = kc($('#ikKA').value), list = IK.byK[k] || [], o = list[+$('#ikBA').value];
+    IK.A = null;
+    if (!o) { $('#ikRA').value = ''; ikNote('A', k ? 'KIKC tidak ada di daftar bon (Confirmed / Canceled).' : '', !!k); ikTable('A', []); return; }
+    $('#ikRA').value = o.rec;
+    var rows = ikChem(k, o.rec, o.bon);
+    IK.A = { o: o, rows: rows };
+    ikNote('A', (list.length > 1 ? list.length + ' bon untuk KIKC ini; bon Confirmed dipilih lebih dulu. ' : '') + (o.st === 'Canceled' ? 'Bon ini berstatus CANCELED. ' : '') + (rows.length ? '' : 'Resep lot ini tidak ditemukan di data RESEP.'), !rows.length || o.st === 'Canceled');
+    ikTable('A', rows);
+  }
+  /* ----- Manual ----- */
+  function ikMNum(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? '' : n; }
+  function ikMRef(src) {
+    var kv = $('#ikKM').value.trim(), bv = $('#ikBM').value.trim(), rv = $('#ikRM').value.trim(), o = null, info = '';
+    if (src === 'k') {
+      var l = IK.byK[kc(kv)];
+      if (l) { o = l[0]; $('#ikBM').value = o.bon; $('#ikRM').value = o.rec; $('#dlBon').innerHTML = l.map(function (x) { return '<option value="' + esc(x.bon) + '">'; }).join(''); }
+    } else if (src === 'b') {
+      var ob = IK.byB[kc(bv)];
+      if (ob) { o = ob; $('#ikKM').value = ob.kikc; $('#ikRM').value = ob.rec; }
+    } else if (src === 'r') {
+      var rk = kc(rv), l2 = IK.byK[kc(kv)], m = l2 && l2.filter(function (x) { return kc(x.rec) === rk; })[0];
+      if (IK.recs[rk]) {
+        if (m) { o = m; $('#ikBM').value = m.bon; }
+        else { o = IK.recFirst[rk]; info = 'Qty mengacu ke lot ' + o.kikc + ' (resep yang sama).'; }
+      }
+    }
+    if (!o) { ikNote('M', ''); return; }
+    var rows = ikChem(kc(o.kikc), o.rec, o.bon);
+    if (!rows.length) { ikNote('M', 'Resep tidak ditemukan di data RESEP; tambahkan item secara manual.', true); return; }
+    IK.M.rows = rows.map(function (r) { return { item: r.item, raw: r.raw, gram: r.gram }; });
+    ikNote('M', info + (o.st === 'Canceled' ? ' Bon CANCELED.' : ''), o.st === 'Canceled');
+    ikTable('M', IK.M.rows);
+  }
+  function ikMUpdTot() {
+    var t = IK.M.rows.reduce(function (a, r) { return a + (parseFloat(r.gram) || 0); }, 0);
+    var a = $('#ikTotM'), b = $('#ikTotMk'); if (a) a.textContent = fmtId(t, 2); if (b) b.textContent = fmtId(t / 1000, 3);
+  }
+  function ikReset(m) {
+    if (m === 'A') { $('#ikKA').value = ''; ikAFill(); }
+    else { ['#ikKM', '#ikBM', '#ikRM', '#ikNM'].forEach(function (id) { $(id).value = ''; }); IK.M.rows = []; ikNote('M', ''); ikTable('M', []); }
+    $('#ikTg' + m).value = ikToday();
+    ikNextId(m);
+  }
+  function ikToday() { var d = new Date(), z = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+  function ikNow() { var d = new Date(), z = function (n) { return ('0' + n).slice(-2); }; return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+  function ikDmy(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (s || ''); }
+  function ikNextId(m) {
+    $('#ikEd' + m).value = ikNow(); if (!$('#ikTg' + m).value) $('#ikTg' + m).value = ikToday();
+    var el = $('#ikId' + m); el.value = '...';
+    gs('kimiaOutNext', m === 'A' ? 'AKTIF' : 'MANUAL').then(function (r) { el.value = r && r.id ? r.id : 'Otomatis saat disimpan'; }).catch(function () { el.value = 'Otomatis saat disimpan'; });
+  }
+  function ikSave(m) {
+    if (IK.busy) return;
+    var p, items, tg = $('#ikTg' + m).value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tg)) { toast('Tanggal wajib diisi.', 'warn', 4500); $('#ikTg' + m).focus(); return; }
+    if (m === 'A') {
+      if (!IK.A || !IK.A.rows.length) { toast('Pilih KIKC dan No DBB yang resepnya tersedia.', 'warn', 4500); return; }
+      p = { jenis: 'AKTIF', kikc: IK.A.o.kikc, dbb: IK.A.o.bon, resep: IK.A.o.rec, kebutuhan: '', tanggal: tg, items: IK.A.rows.map(function (r) { return [r.item, r.gram, r.raw]; }) };
+    } else {
+      var kv = $('#ikKM').value.trim(), bv = $('#ikBM').value.trim(), rv = $('#ikRM').value.trim(), nv = $('#ikNM').value.trim();
+      if (!nv) { toast('Kebutuhan wajib diisi.', 'warn', 4500); $('#ikNM').focus(); return; }
+      if (kv && !IK.byK[kc(kv)]) { toast('KIKC tidak ada di daftar aktif. Kosongkan atau pilih dari daftar.', 'warn', 5000); return; }
+      if (bv && !IK.byB[kc(bv)]) { toast('No DBB tidak ada di daftar aktif. Kosongkan atau pilih dari daftar.', 'warn', 5000); return; }
+      if (rv && !IK.recs[kc(rv)]) { toast('Kode resep tidak ada di daftar aktif. Kosongkan atau pilih dari daftar.', 'warn', 5000); return; }
+      items = [];
+      for (var i = 0; i < IK.M.rows.length; i++) {
+        var r = IK.M.rows[i], g = parseFloat(r.gram);
+        if (!String(r.item || '').trim() && !(g > 0)) continue;
+        if (!IK.items[key(r.item)]) { toast('Baris ' + (i + 1) + ': nama kimia harus dipilih dari daftar kimia.', 'warn', 5000); return; }
+        if (!(g > 0)) { toast('Baris ' + (i + 1) + ': qty harus lebih dari 0.', 'warn', 5000); return; }
+        items.push([IK.items[key(r.item)], g, r.raw || '']);
+      }
+      if (!items.length) { toast('Belum ada item kimia.', 'warn', 4500); return; }
+      p = { jenis: 'MANUAL', kikc: kv, dbb: bv, resep: rv, kebutuhan: nv, tanggal: tg, items: items };
+    }
+    IK.busy = true; var b = $('#ikSv' + m); b.disabled = true;
+    gs('saveKimiaOut', p, MODE).then(function (r) {
+      if (!r || r.error) throw new Error((r && r.error) || 'Server tidak mengembalikan data.');
+      if (r.warn) toast(r.id + ': ' + r.warn, 'warn', 9000); else toast('Tersimpan: ' + r.id + ' (' + r.rows + ' item) + salinan di RESEPDB > mutasi', 'ok', 6000);
+      ikReset(m); ikHist(true);
+    }).catch(function (e) { toast('Gagal menyimpan. ' + errMsg(e), 'err', 7000); }).then(function () { IK.busy = false; b.disabled = false; });
+  }
+  function ikHistDraw() {
+    ['A', 'M'].forEach(function (m) {
+      var jn = m === 'A' ? 'AKTIF' : 'MANUAL', rows = (IK.hist || []).filter(function (t) { return t[2] === jn; }).slice(0, 20), el = $('#ikH' + m);
+      if (!IK.hist) { el.textContent = 'Memuat riwayat...'; return; }
+      if (!rows.length) { el.innerHTML = '<div class="lnote">Belum ada transaksi.</div>'; return; }
+      el.innerHTML = rows.map(function (t) {
+        var tot = t[7].reduce(function (a, x) { return a + numId(x[1]); }, 0);
+        return '<details class="ikh"><summary><b>' + esc(t[0]) + '</b> &middot; tgl ' + esc(t[8] || '') + ' &middot; entry ' + esc(t[1]) + (t[3] ? ' &middot; ' + esc(t[3]) : '') + (t[4] ? ' &middot; ' + esc(t[4]) : '') + (t[5] ? ' &middot; ' + esc(t[5]) : '') + (t[6] ? ' &middot; ' + esc(t[6]) : '') + ' &middot; ' + t[7].length + ' item &middot; ' + fmtId(tot, 2) + ' g</summary>' +
+          '<table><tbody>' + t[7].map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td style="text-align:right">' + esc(x[1]) + ' g</td></tr>'; }).join('') + '</tbody></table></details>';
+      }).join('');
+    });
+  }
+  function ikHist(force) {
+    if (IK.hist && !force) { ikHistDraw(); return; }
+    ikHistDraw();
+    gs('getKimiaOut', '').then(function (r) { if (r && r.rows) { IK.hist = r.rows; ikHistDraw(); } }).catch(function () { /* riwayat tidak wajib */ });
+  }
+  function openIk(name) {
+    var m = name === 'ika' ? 'A' : 'M', st = $('#ikS' + m), bd = $('#ikW' + m);
+    if (MODE !== 'admin') { st.innerHTML = '<div class="state">Input Kimia hanya untuk mode Admin.</div>'; bd.hidden = true; return; }
+    var ready = KIM.resep && KIM.bon && KIM.kamus;
+    if (!ready) { st.style.display = ''; st.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>'; bd.hidden = true; }
+    Promise.all([loadKim('resep'), loadKim('bon'), loadKim('kamus')]).then(function () {
+      if (!IK.ready) { ikPrep(); IK.ready = true; }
+      st.style.display = 'none'; st.innerHTML = ''; bd.hidden = false;
+      if (m === 'A') { if (!IK.A) ikAShow(); } else if (!IK.M.rows.length) ikTable('M', []);
+      if (!/^DYG|^DBM/.test($('#ikId' + m).value)) ikNextId(m);
+      ikHist(false);
+    }).catch(function (e) {
+      st.style.display = ''; bd.hidden = true;
+      st.innerHTML = '<div class="state">' + esc(errMsg(e)) + '<br><button type="button" class="btn-sm" data-retry="' + name + '">Coba lagi</button></div>';
+    });
+  }
+  (function ikWire() {
+    $('#ikKA').addEventListener('input', ikAFill);
+    $('#ikBA').addEventListener('change', ikAShow);
+    $('#ikKM').addEventListener('input', function () { ikMRef('k'); });
+    $('#ikBM').addEventListener('input', function () { ikMRef('b'); });
+    $('#ikRM').addEventListener('input', function () { ikMRef('r'); });
+    $('#ikSvA').addEventListener('click', function () { ikSave('A'); });
+    $('#ikSvM').addEventListener('click', function () { ikSave('M'); });
+    $('#ikRsA').addEventListener('click', function () { ikReset('A'); });
+    $('#ikRsM').addEventListener('click', function () { ikReset('M'); });
+    $('#ikAddM').addEventListener('click', function () { IK.M.rows.push({ item: '', gram: '' }); ikTable('M', IK.M.rows); var q = $$('#ikTM .ik-n'); if (q.length) q[q.length - 1].focus(); });
+    $('#ikTM').addEventListener('input', function (e) {
+      var t = e.target, i = +t.getAttribute('data-i'); if (isNaN(i) || !IK.M.rows[i]) return;
+      if (t.classList.contains('ik-n')) { IK.M.rows[i].item = t.value; IK.M.rows[i].raw = ''; }
+      else if (t.classList.contains('ik-q')) {
+        IK.M.rows[i].gram = ikMNum(t.value);
+        var kg = $('#ikTM .ik-kg[data-i="' + i + '"]'); if (kg) kg.textContent = fmtId((parseFloat(IK.M.rows[i].gram) || 0) / 1000, 3);
+        ikMUpdTot();
+      }
+    });
+    $('#ikTM').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.ik-del') : null; if (!b) return;
+      IK.M.rows.splice(+b.getAttribute('data-i'), 1); ikTable('M', IK.M.rows);
+    });
+  })();
+  var VIEWS = { ika: 'IkA', ikm: 'IkM', lot: 'Lot', resep: 'Resep', conf: 'Conf', open: 'Open', fin: 'Fin', kamus: 'Kamus', booking: 'Booking', rencana: 'Rencana', real: 'Real', mutasi: 'Mutasi', kritikal: 'Kritikal', cek: 'Cek' }, curView = 'booking';
   /* Tab bawah = 4 kelompok; tiap kelompok punya sub tab (Stok: Booking/Rencana/Kritikal, Lot & Bon: Confirmed/Opened/Multi-Bon, Resep: Per Item/Per Lot) */
   var GROUPS = {
     stok: { last: 'booking', subs: [['booking', 'Booking'], ['rencana', 'Rencana'], ['real', 'Realisasi'], ['kritikal', 'Kritikal']] },
     lot: { last: 'conf', subs: [['conf', 'Confirmed'], ['open', 'Opened'], ['fin', 'Finish'], ['cek', 'Multi-Bon']] },
     resep: { last: 'resep', subs: [['resep', 'Per Item'], ['lot', 'Per Lot']] },
-    mutasi: { last: 'mutasi', subs: [['mutasi', 'Mutasi']] }
+    mutasi: { last: 'mutasi', subs: [['mutasi', 'Mutasi']] },
+    ik: { last: 'ika', subs: [['ika', 'Aktif'], ['ikm', 'Manual']] }
   };
   function grpOfView(name) { var r = ''; Object.keys(GROUPS).forEach(function (g) { GROUPS[g].subs.forEach(function (x) { if (x[0] === name) r = g; }); }); return r; }
+  /* ---------- Kunci Input Kimia (sandi; kunci di sisi aplikasi, diingat 8 jam di perangkat ini) ---------- */
+  var IK_PEND = '', IK_HASH = '8f8950b306c2740f967f6149e85f0393eeaade70fc6ba64b5885cfcf80698244', IK_KEY = 'wipyd_ik_until';
+  function ikOk() { try { return Number(window.localStorage.getItem(IK_KEY) || 0) > Date.now(); } catch (e) { return false; } }
+  function ikSha(s) {
+    if (window.crypto && crypto.subtle && window.TextEncoder) return crypto.subtle.digest('SHA-256', new TextEncoder().encode('dyepocket:' + s)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+    return Promise.resolve(s === 'babymiuw' ? IK_HASH : '');   // peramban lama tanpa SubtleCrypto
+  }
+  function ikAsk() {
+    var el = document.getElementById('ikLock');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'ikLock';
+      el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(3,6,18,.82);padding:16px';
+      el.innerHTML = '<form style="background:var(--surface,#0b1030);border:1px solid var(--edge-strong,#2a3a7a);border-radius:18px;padding:22px;width:min(360px,100%);box-shadow:0 0 40px rgba(0,0,0,.5)" autocomplete="off"><b style="display:block;font-size:18px;margin-bottom:4px">Input Kimia terkunci</b><div style="color:var(--dim,#8a94c0);font-size:14px;margin-bottom:14px">Masukkan sandi untuk membuka Input Kimia.</div><input class="input" id="ikPw" type="password" placeholder="Sandi" autocomplete="off" style="width:100%;min-height:46px"><div id="ikErr" style="color:var(--rose,#ff4d6d);font-size:13px;min-height:20px;margin-top:6px"></div><div style="display:flex;gap:10px;margin-top:6px"><button type="submit" class="btn-sm primary" style="flex:1;margin:0">Buka</button><button type="button" class="btn-sm" id="ikCancel" style="margin:0">Batal</button></div></form>';
+      document.body.appendChild(el);
+      var close = function () { el.style.display = 'none'; $('#ikPw').value = ''; $('#ikErr').textContent = ''; };
+      $('#ikCancel').addEventListener('click', close);
+      el.querySelector('form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        ikSha($('#ikPw').value).then(function (hx) {
+          if (hx === IK_HASH) { try { window.localStorage.setItem(IK_KEY, String(Date.now() + 8 * 3600000)); } catch (e2) { /* abaikan */ } close(); showView(IK_PEND || 'ika'); }
+          else { $('#ikErr').textContent = 'Sandi salah.'; $('#ikPw').select(); }
+        });
+      });
+    }
+    el.style.display = 'flex'; setTimeout(function () { var i = $('#ikPw'); if (i) i.focus(); }, 50);
+  }
   function showView(name) {
+    if ((name === 'ika' || name === 'ikm') && MODE === 'admin' && !ikOk()) { IK_PEND = name; ikAsk(); name = (curView === 'ika' || curView === 'ikm') ? 'booking' : curView; }   // Input Kimia terkunci: tetap di tab sebelumnya sampai sandi benar
     curView = name;
     var g = grpOfView(name); if (g) GROUPS[g].last = name;
     Object.keys(VIEWS).forEach(function (k) { $('#view' + VIEWS[k]).classList.toggle('active', k === name); });
@@ -1833,7 +2113,7 @@
     var sw = $('#subSw'), subs = g ? GROUPS[g].subs : [];
     sw.hidden = subs.length < 2;
     sw.innerHTML = subs.length < 2 ? '' : subs.map(function (x) { return '<button type="button" role="tab" class="' + (x[0] === name ? 'on' : '') + '" data-sv="' + x[0] + '" aria-selected="' + (x[0] === name) + '">' + x[1] + '</button>'; }).join('');
-    if (name === 'lot') openLot(); else if (name === 'rencana') openRencana(false); else if (name === 'real') openReal(false); else openTable(name, VIEWS[name]);
+    if (name === 'ika' || name === 'ikm') openIk(name); else if (name === 'lot') openLot(); else if (name === 'rencana') openRencana(false); else if (name === 'real') openReal(false); else openTable(name, VIEWS[name]);
   }
   $$('.tab').forEach(function (b) { b.addEventListener('click', function () { var g = b.getAttribute('data-grp'); if (GROUPS[g]) showView(GROUPS[g].last); }); });
   $('#subSw').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-sv]') : null; if (b) showView(b.getAttribute('data-sv')); });

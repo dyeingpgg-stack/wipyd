@@ -156,6 +156,9 @@ const API_FUNCS = {
   cariPlan: function (a) { return cariPlan(a[0]); },
   cariWod: function (a) { return cariWod(a[0]); },
   getKimia: function (a) { return getKimia(a[0], a[1]); },
+  saveKimiaOut: function (a) { return saveKimiaOut(a[0], a[1]); },
+  getKimiaOut: function (a) { return getKimiaOut(a[0]); },
+  kimiaOutNext: function (a) { return kimiaOutNext(a[0]); },
   hitungBooking: function (a) { return hitungBooking(a[0], a[1]); },
   getSheetList: function (a) { return getSheetList(a[0], a[1], a[2], a[3], a[4]); },
   getDelivery: function (a) { return getDelivery(a[0], a[1], a[2]); },
@@ -599,7 +602,7 @@ function getKikcData() {
 const LIST_KEYS = ['wod', 'grm', 'plan', 'clp'];
 const LIST_TTL = 90;
 const LIST_CHUNK = 40000;
-const LIST_PREFIX = 'lst15_';
+const LIST_PREFIX = 'lst16_';
 
 // Membaca teks tanggal menjadi {y, m, d}; null jika bukan tanggal.
 // Format yyyy-mm-dd dikenali apa adanya. Untuk a/b/yyyy: mdy = true dibaca bulan/hari (MM/DD/YYYY), selain itu hari/bulan (DD/MM/YYYY).
@@ -697,7 +700,7 @@ function buildList_(key) {
       const mesin = str_(r[WOD_MESIN_IDX]).replace(/\s+/g, '').toUpperCase();
       return mesin.indexOf(WOD_HIDE_MESIN) < 0;
     }, 0, { mdy: !!DATE_TEXT_MDY.wod, noSort: true, asc: true });   // tab WOD mengikuti urutan sheet WOD
-    return listResult_(['KIKC', 'TANGGAL', 'NO BENANG', 'WARNA', 'KG', 'CONE', 'MESIN', 'SUPPLIER', 'KETERANGAN', 'NO DBB', 'TANGGAL BON', 'STATUS BON', 'STATUS WOD'], wodExpandBon_(rows, 9));   // NO DBB dan STATUS BON dari WODMETA (kolom J dan L), satu bon per baris
+    return listResult_(['KIKC', 'TANGGAL', 'NO BENANG', 'WARNA', 'KG', 'CONE', 'MESIN', 'SUPPLIER', 'KETERANGAN', 'NO DBB', 'KODE RESEP', 'TANGGAL BON', 'STATUS BON', 'STATUS WOD'], wodExpandBon_(rows, 9));   // NO DBB dan STATUS BON dari WODMETA (kolom J dan L), satu bon per baris
   }
   if (key === 'grm') {
     // Tab GRM dibaca dari sheet GRM (A TANGGAL | B KIKC | C NO BENANG | D WARNA | E MESIN | F KG | G CONE | H KETERANGAN)
@@ -1326,19 +1329,19 @@ function planBaruList_(iso) {
     const pl0 = getList('plan', false);
     if (!pl0 || pl0.error) return { exists: 0, noPlan: true, add: [] };
     const base = Object.create(null);
-    let has = false;
+    let has = false, target = '';
     try {
       const o = JSON.parse(PropertiesService.getScriptProperties().getProperty('planSeen') || '{}'), ds = Object.keys(o).sort();
-      if (ds.length) { o[ds[ds.length - 1]].forEach(function (x) { base[x] = 1; }); has = true; }
+      if (ds.length) { o[ds[ds.length - 1]].forEach(function (x) { base[x] = 1; }); has = true; target = ds[ds.length - 1]; }
     } catch (eB) { /* tanpa baseline */ }
     if (!has) {
       const dl = (getPlanTanggal().dates || []).filter(function (d) { return d < iso; });
-      if (dl.length) { const last = getPlanHari(dl[dl.length - 1]); if (last && last.rows) { last.rows.forEach(function (r) { base[normKikc_(r[0])] = 1; }); has = true; } }
+      if (dl.length) { const last = getPlanHari(dl[dl.length - 1]); if (last && last.rows) { last.rows.forEach(function (r) { base[normKikc_(r[0])] = 1; }); has = true; target = dl[dl.length - 1]; } }
     }
     if (!has) return { exists: 0, noPlan: true, add: [] };
     const sd = Object.create(null);
     const add0 = planSnapshotBuild_(pl0, iso).rows.filter(function (r) { const kk = normKikc_(r[0]); if (!kk || base[kk] || sd[kk]) return false; sd[kk] = 1; return true; });
-    return { exists: 0, noPlan: true, add: add0 };
+    return { exists: 0, noPlan: true, add: add0, target: target };
   }
   const pl = getList('plan', false);
   if (!pl || pl.error) return { exists: ex.rows.length, add: [] };
@@ -1372,7 +1375,7 @@ function planBaruCek(iso, mode) {
   if (!planEditableIso_(iso)) return { success: true, baru: 0, exists: 0, list: [] };
   const r = planBaruList_(iso);
   const lostList = (r.lost || []).slice(0, 30).map(function (x) { return { kikc: x[0], kg: x[6], cone: x[7] }; });
-  return { success: true, baru: r.add.length, hilang: (r.lost || []).length, listHilang: lostList, exists: r.exists, noPlan: !!r.noPlan, list: r.add.slice(0, 30).map(function (x) { return { kikc: x[0], noBenang: x[1], warna: x[3], kg: x[6], cone: x[7] }; }) };
+  return { success: true, baru: r.add.length, hilang: (r.lost || []).length, listHilang: lostList, exists: r.exists, noPlan: !!r.noPlan, target: r.target || '', list: r.add.slice(0, 30).map(function (x) { return { kikc: x[0], noBenang: x[1], warna: x[3], kg: x[6], cone: x[7] }; }) };
 }
 // Lot hilang yang dipilih "Biarkan": tidak diingatkan lagi untuk tanggal Plan itu.
 function planLostIgnoreGet_(iso) {
@@ -1452,14 +1455,16 @@ function planTambahBaru(iso, mode) {
   const lock = lock_();
   try {
     const r = planBaruList_(iso);
-    try { const pl0 = getList('plan', false); if (pl0 && !pl0.error) planSeenSet_(iso, planRawKeys_(pl0)); } catch (eS) { /* abaikan */ }
-    if (!r.add.length) return { success: true, added: 0 };
-    const sh = planHarianSheet_(), dmy = iso.split('-').reverse().join('/'), stamp = new Date();
+    // Tanggal ini belum punya Plan: lot baru ditambahkan ke Plan terakhir yang sudah dibuat (bukan Create ulang), jadi Plan tanggal itu tidak berubah menjadi Plan hari ini
+    const tgt = r.noPlan && r.target ? r.target : iso;
+    try { const pl0 = getList('plan', false); if (pl0 && !pl0.error) planSeenSet_(tgt, planRawKeys_(pl0)); } catch (eS) { /* abaikan */ }
+    if (!r.add.length) return { success: true, added: 0, date: tgt };
+    const sh = planHarianSheet_(), dmy = tgt.split('-').reverse().join('/'), stamp = new Date();
     const data = r.add.map(function (x) { return planRowTyped_(dmy, x, stamp); });
     const r0 = Math.max(sh.getLastRow(), 1) + 1;
     sh.getRange(r0, 1, data.length, PLAN_HARIAN_HEAD.length).setNumberFormats(planFmtRows_(data.length)).setValues(data);
     SpreadsheetApp.flush();
-    return { success: true, added: data.length };
+    return { success: true, added: data.length, date: tgt };
   } finally {
     unlock_(lock);
   }
@@ -2615,7 +2620,7 @@ function supplierMap_() {
 // Pencarian tab WOD di SEMUA status (tab WOD biasa hanya status B dan tanpa mesin BAK-). Maksimal 500 hasil, baris terbaru dulu.
 // Peta KIKC -> [NO DBB, STATUS BON] dari sheet WODMETA (kolom B = KIKC, J = no bon, L = status_bon). Bila satu KIKC punya beberapa bon, semuanya digabung (urut sheet).
 function wodBonLists_() {
-  const hit = listCacheGet_('wodbon3');
+  const hit = listCacheGet_('wodbon4');
   if (hit && hit.m) return hit.m;
   const m = {};
   const stNorm = function (x) {   // status bon seragam: Confirmed / Canceled / Open
@@ -2636,11 +2641,11 @@ function wodBonLists_() {
         const sk = kk + '|' + bon + '|' + st;
         if (seen[sk]) return;
         seen[sk] = 1;
-        (m[kk] = m[kk] || []).push([bon, st, tb, wst]);   // [no bon, status bon, tgl bon (K tgl_bon), status WOD (A wod_status)] urut sheet
+        (m[kk] = m[kk] || []).push([bon, st, tb, wst, str_(r[8]).trim()]);   // [no bon, status bon, tgl bon (K tgl_bon), status WOD (A wod_status), kode resep (I dye_rec_no)] urut sheet
       });
     }
   } catch (e) { /* WODMETA tidak terbaca: kolom kosong */ }
-  listCachePut_('wodbon3', { m: m }, 120);
+  listCachePut_('wodbon4', { m: m }, 120);
   return m;
 }
 function wodBonMap_() {   // gabungan per KIKC (dipakai tab Plan): [no bon gabungan, status gabungan]
@@ -2653,7 +2658,7 @@ function wodBonMap_() {   // gabungan per KIKC (dipakai tab Plan): [no bon gabun
 function wodExpandBon_(rows, insertAt) {
   const L = wodBonLists_(), cnt = {}, seen = {}, out = [];
   rows.forEach(function (r) { const k = normKikc_(r[0]); cnt[k] = (cnt[k] || 0) + 1; });
-  const put = function (r, e) { return r.slice(0, insertAt).concat(e ? [e[0], e[2], e[1], e[3]] : ['', '', '', '']).concat(r.slice(insertAt)); };   // NO DBB, TANGGAL BON, STATUS BON, STATUS WOD
+  const put = function (r, e) { return r.slice(0, insertAt).concat(e ? [e[0], e[4] || '', e[2], e[1], e[3]] : ['', '', '', '', '']).concat(r.slice(insertAt)); };   // NO DBB, KODE RESEP, TANGGAL BON, STATUS BON, STATUS WOD
   rows.forEach(function (r) {
     const k = normKikc_(r[0]), list = L[k] || [], i = seen[k] || 0;
     seen[k] = i + 1;
@@ -3011,7 +3016,7 @@ function tesKecepatanCariKikc() {
 // ================= Page 3: Kimia (RESEPDB) =================
 // Membaca sheet hasil sinkron resep.gs di spreadsheet RESEPDB (konstanta RSP_ID_DB dari resep.gs, satu project yang sama). Hanya baca.
 //   resep = sheet RESEP | conf = sheet C.dbb (lot Confirmed) | kamus = sheet Kamus. Baris 1 = judul kolom; kolom pertama = KIKC.
-const KIMIA_SHEETS = { resep: 'RESEP', conf: 'C.dbb', kamus: 'Kamus', booking: 'Booking', open: 'WODMETA', mutasi: 'MUTASI', kritikal: 'Kritikal', cek: 'WODMETA', erp: 'StockBalance', fin: 'WODMETA' };   // open = langsung dari WODMETA (status_bon = OPEN), bukan sheet RESEPDB
+const KIMIA_SHEETS = { bon: 'WODMETA', resep: 'RESEP', conf: 'C.dbb', kamus: 'Kamus', booking: 'Booking', open: 'WODMETA', mutasi: 'MUTASI', kritikal: 'Kritikal', cek: 'WODMETA', erp: 'StockBalance', fin: 'WODMETA' };   // open = langsung dari WODMETA (status_bon = OPEN), bukan sheet RESEPDB
 function getKimia(which, force) {
   try {
     which = str_(which).toLowerCase();
@@ -3024,6 +3029,7 @@ function getKimia(which, force) {
       try { ro = which === 'open' ? kimiaOpen_() : kimiaConf_(); } catch (eW) { if (which === 'open') throw eW; ro = null; }
       if (ro) { listCachePut_(ck, ro, 90); return ro; }
     }
+    if (which === 'bon') { const rb = kimiaBon_(); listCachePut_(ck, rb, 90); return rb; }
     if (which === 'fin') { const rf = kimiaFin_(); listCachePut_(ck, rf, 90); return rf; }
     if (which === 'erp') { const re = kimiaErp_(); listCachePut_(ck, re, 300); return re; }
     if (which === 'cek') { const rc = kimiaCekLots_(); listCachePut_(ck, rc, 120); return rc; }
@@ -3079,19 +3085,19 @@ function kimiaRspTgl_() {
 // Hasil: { tgl: {KIKC ringkas: tanggal}, headers, open: [baris OPEN] }. Tanggal hanya disimpan untuk baris Confirmed / Open.
 function kimiaWodmeta_() {
   const hit = listCacheGet_('kimwm');
-  if (hit && hit.tgl && hit.conf && hit.clr && hit.cn && hit.fin) return hit;
+  if (hit && hit.tgl && hit.conf && hit.clr && hit.cn && hit.fin && hit.bons) return hit;
   const src = SpreadsheetApp.openById(RSP_ID_WODMETA).getSheetByName('WODMETA');
   if (!src) throw new Error('Sheet "WODMETA" tidak ditemukan.');
   const v = src.getLastRow() ? src.getDataRange().getDisplayValues() : [];
   const kc = function (x) { return String(x).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
   const cols = [1, 8, 9, 11];
   const headers = v.length ? cols.map(function (i) { return str_(v[0][i]).replace(/\s+/g, ' ').trim(); }).concat(['Tanggal WOD', 'Color']) : [];
-  const tgl = {}, open = [], conf = [], clr = {}, cn = [], fin = [];
+  const tgl = {}, open = [], conf = [], clr = {}, cn = [], fin = [], bons = [];
   let iCone = 5;   // kolom F "cone_type_desc"
   if (v.length) { const hh = v[0].map(function (x) { return str_(x).toLowerCase().replace(/[^a-z0-9]/g, ''); }).indexOf('conetypedesc'); if (hh >= 0) iCone = hh; }
   v.slice(1).forEach(function (r) {
     const st = str_(r[11]).trim().toLowerCase();
-    if (st === 'canceled' || st === 'cancelled') { const cb = str_(r[9]).trim(); if (cb) cn.push(cb); return; }   // bon Canceled: dipakai untuk mengecualikan resepnya di Rencana
+    if (st === 'canceled' || st === 'cancelled') { const cb = str_(r[9]).trim(); if (cb) cn.push(cb); if (str_(r[1]).trim() && cb) bons.push([str_(r[1]).trim(), str_(r[8]).trim(), cb, 'Canceled']); return; }   // bon Canceled: dipakai untuk mengecualikan resepnya di Rencana
     if (/^fin/.test(st)) {   // status bon Finish: sementara hanya cone_type_desc selain PIDANG (lot Pidang punya perlakuan khusus: satu lot bisa lebih dari satu warna / bon)
       if (str_(r[1]).trim() === '') return;
       const ct = str_(r[iCone]).trim();
@@ -3105,9 +3111,9 @@ function kimiaWodmeta_() {
     const cc = str_(r[4]).trim();   // kolom E = color_code
     if (cc && !clr[k]) clr[k] = cc;
     const rowX = cols.map(function (i) { return str_(r[i]).trim(); }).concat([d, cc]);
-    if (st === 'open') open.push(rowX); else conf.push(rowX);
+    if (st === 'open') open.push(rowX); else { conf.push(rowX); if (str_(r[9]).trim()) bons.push([str_(r[1]).trim(), str_(r[8]).trim(), str_(r[9]).trim(), 'Confirmed']); }
   });
-  const res = { tgl: tgl, headers: headers, open: open, conf: conf, clr: clr, cn: cn, fin: fin };
+  const res = { tgl: tgl, headers: headers, open: open, conf: conf, clr: clr, cn: cn, fin: fin, bons: bons };
   listCachePut_('kimwm', res, 90);
   return res;
 }
@@ -3125,6 +3131,11 @@ function kimiaConf_() {
   return { success: true, headers: w.headers, rows: w.conf, total: w.conf.length, name: 'WODMETA (Confirmed)', cancel: w.cn || [] };
 }
 // Tab Lot Finish: bon berstatus Finish (kolom L), cone_type_desc (kolom F) bukan PIDANG; kolom sama seperti Lot Opened + Cone Type
+// Input Kimia: semua bon Confirmed dan Canceled per KIKC (KIKC, kode resep, no bon, status)
+function kimiaBon_() {
+  const w = kimiaWodmeta_();
+  return { success: true, headers: ['KIKC', 'RECIPE', 'NO DBB', 'STATUS'], rows: w.bons, total: w.bons.length, name: 'WODMETA (Bon)' };
+}
 function kimiaFin_() {
   const w = kimiaWodmeta_();
   return { success: true, headers: w.headers.concat(['Cone Type']), rows: w.fin, total: w.fin.length, name: 'WODMETA (Finish)' };
@@ -3515,4 +3526,106 @@ function getWodCust(which, force) {
   } catch (e) {
     return { error: e.message };
   }
+}
+
+
+// ===== Input Kimia (Page 3 > Input Kimia): pemakaian kimia per transaksi =====
+// ID: Aktif = DYG-OUT/YYMM/00001, Manual = DBM/YYMM/00001 (nomor urut per bulan, per jenis).
+// Tersimpan di dua tempat: (1) sheet "Input Kimia" di spreadsheet ini (riwayat aplikasi) dan (2) sheet "mutasi" di spreadsheet RESEPDB
+// (kolom sama seperti sheet RESEP + entrydate + tanggal, lalu id, jenis, kebutuhan). Satu baris per item kimia.
+const KIMOUT_SHEET = 'Input Kimia';
+const KIMOUT_HEAD = ['ID', 'EntryDate', 'Jenis', 'KIKC', 'NO DBB', 'Kode Resep', 'Kebutuhan', 'Item Kimia', 'Qty (gram)', 'Input', 'Tanggal'];
+const KIMMUT_SHEET = 'mutasi';
+function kimiaOutSheet_() {
+  const ss = ss_();
+  let sh = findSheet_(ss, KIMOUT_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(KIMOUT_SHEET);
+    sh.getRange('A:H').setNumberFormat('@');
+    sh.getRange(1, 1, 1, KIMOUT_HEAD.length).setValues([KIMOUT_HEAD]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  } else if (str_(sh.getRange(1, 11).getValue()) !== 'Tanggal') {
+    sh.getRange(1, 1, 1, KIMOUT_HEAD.length).setValues([KIMOUT_HEAD]).setFontWeight('bold');   // sheet versi awal: tambah kolom Tanggal di K, EntryDate menggantikan Tanggal di B
+  }
+  return sh;
+}
+// Sheet "mutasi" di RESEPDB: kolom A..F = judul yang sama dengan sheet RESEP (dibaca dari sana), G = entrydate, H = tanggal, I..K = id, jenis, kebutuhan
+function kimiaMutSheet_() {
+  if (typeof RSP_ID_DB === 'undefined') throw new Error('File resep.gs belum ada di project Apps Script ini.');
+  const ss = SpreadsheetApp.openById(RSP_ID_DB);
+  let sh = ss.getSheetByName(KIMMUT_SHEET);
+  if (!sh) {
+    let h = ['wod_no', 'no_bon', 'kode resep', 'nama bahan', 'Item (Kamus)', 'jml bahan'];
+    try { const rs = ss.getSheetByName('RESEP'); if (rs && rs.getLastRow() >= 1) h = rs.getRange(1, 1, 1, 6).getValues()[0].map(function (x, i) { return str_(x) || h[i]; }); } catch (e) { /* judul bawaan */ }
+    sh = ss.insertSheet(KIMMUT_SHEET);
+    sh.getRange('A:E').setNumberFormat('@');
+    sh.getRange(1, 1, 1, 11).setValues([h.concat(['entrydate', 'tanggal', 'id', 'jenis', 'kebutuhan'])]).setFontWeight('bold');
+    sh.getRange('G:G').setNumberFormat('dd/mm/yyyy hh:mm');
+    sh.getRange('H:H').setNumberFormat('dd/mm/yyyy');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function kimiaOutPrefix_(jenis) {
+  return (str_(jenis).toUpperCase() === 'MANUAL' ? 'DBM' : 'DYG-OUT') + '/' + Utilities.formatDate(new Date(), planTz_(), 'yyMM') + '/';
+}
+function kimiaOutNextId_(sh, jenis) {
+  const pre = kimiaOutPrefix_(jenis);
+  let mx = 0;
+  const last = sh.getLastRow();
+  if (last >= 2) sh.getRange(2, 1, last - 1, 1).getDisplayValues().forEach(function (r) {
+    const x = str_(r[0]);
+    if (x.indexOf(pre) === 0) { const n = parseInt(x.slice(pre.length), 10); if (n > mx) mx = n; }
+  });
+  return pre + ('00000' + (mx + 1)).slice(-5);
+}
+function kimiaOutNext(jenis) {
+  try { return { success: true, id: kimiaOutNextId_(kimiaOutSheet_(), jenis) }; } catch (e) { return { error: e.message }; }
+}
+// p = { jenis, kikc, dbb, resep, kebutuhan, tanggal (yyyy-mm-dd, tanggal celup), items: [[item Kamus, gram, nama bahan asli], ...] }
+function saveKimiaOut(p, mode) {
+  needAdmin_(mode);
+  p = p || {};
+  const jenis = str_(p.jenis).toUpperCase() === 'MANUAL' ? 'MANUAL' : 'AKTIF';
+  const kikc = str_(p.kikc).trim(), dbb = str_(p.dbb).trim(), resep = str_(p.resep).trim(), keb = str_(p.kebutuhan).trim(), tg = str_(p.tanggal).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tg)) throw new Error('Tanggal wajib diisi.');
+  if (jenis === 'AKTIF' && (!kikc || !dbb || !resep)) throw new Error('KIKC, No DBB, dan Kode Resep wajib terisi.');
+  if (jenis === 'MANUAL' && !keb) throw new Error('Kebutuhan wajib diisi.');
+  const items = (p.items || []).map(function (x) { return [str_(x[0]).trim(), Number(x[1]), str_(x[2]).trim() || str_(x[0]).trim()]; }).filter(function (x) { return x[0] && isFinite(x[1]) && x[1] > 0; });
+  if (!items.length) throw new Error('Belum ada item kimia dengan qty lebih dari 0.');
+  if (items.length > 300) throw new Error('Item terlalu banyak.');
+  const tz = planTz_(), now = new Date(), tgDate = Utilities.parseDate(tg, tz, 'yyyy-MM-dd');
+  const lock = lock_();
+  try {
+    const sh = kimiaOutSheet_(), id = kimiaOutNextId_(sh, jenis);
+    const entry = Utilities.formatDate(now, tz, 'dd/MM/yyyy HH:mm'), tgl = Utilities.formatDate(tgDate, tz, 'dd/MM/yyyy');
+    const data = items.map(function (x) { return [id, entry, jenis, kikc, dbb, resep, keb, x[0], x[1], '', tgl]; });
+    const r0 = Math.max(sh.getLastRow(), 1) + 1;
+    sh.getRange(r0, 1, data.length, KIMOUT_HEAD.length).setNumberFormats(data.map(function () { return ['@', '@', '@', '@', '@', '@', '@', '@', '0.##', '@', '@']; })).setValues(data);
+    let warn = '';
+    try {   // salinan ke RESEPDB > mutasi
+      const ms = kimiaMutSheet_(), m0 = Math.max(ms.getLastRow(), 1) + 1;
+      const md = items.map(function (x) { return [kikc, dbb, resep, x[2], x[0], x[1], now, tgDate, id, jenis, keb]; });
+      ms.getRange(m0, 1, md.length, 11).setNumberFormats(md.map(function () { return ['@', '@', '@', '@', '@', '0.##', 'dd/mm/yyyy hh:mm', 'dd/mm/yyyy', '@', '@', '@']; })).setValues(md);
+    } catch (eM) { warn = 'Tersimpan di sheet Input Kimia, tetapi gagal menyalin ke RESEPDB > mutasi: ' + eM.message; }
+    SpreadsheetApp.flush();
+    return { success: true, id: id, rows: data.length, warn: warn };
+  } finally { unlock_(lock); }
+}
+// Riwayat transaksi terakhir (maks. 60 transaksi): [id, entrydate, jenis, kikc, dbb, resep, kebutuhan, [[item, gram], ...], tanggal]
+function getKimiaOut(jenis) {
+  try {
+    const sh = kimiaOutSheet_(), last = sh.getLastRow();
+    if (last < 2) return { success: true, rows: [] };
+    const from = Math.max(2, last - 1999);
+    const v = sh.getRange(from, 1, last - from + 1, 11).getDisplayValues();
+    const jj = jenis ? str_(jenis).toUpperCase() : '', map = {}, order = [];
+    v.forEach(function (r) {
+      if (jj && r[2] !== jj) return;
+      let t = map[r[0]];
+      if (!t) { t = map[r[0]] = [r[0], r[1], r[2], r[3], r[4], r[5], r[6], [], r[10]]; order.push(r[0]); }
+      t[7].push([r[7], r[8]]);
+    });
+    return { success: true, rows: order.reverse().slice(0, 60).map(function (k) { return map[k]; }) };
+  } catch (e) { return { error: e.message }; }
 }
