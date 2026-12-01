@@ -758,6 +758,25 @@
   .ik details.ikh table{margin-top:8px;font-size:13px}
   .ik .st-c{color:var(--lime);font-weight:700}.ik .st-x{color:var(--rose);font-weight:700}
   html[data-mode="viewer"] .tab[data-grp="ik"],html[data-mode="pc"] .tab[data-grp="ik"]{display:none !important}
+  /* ---- Kalkulator ---- */
+  .kk .chips-row{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+  .kk .chips-row button{min-height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--edge-strong);background:rgba(var(--w-rgb),.06);color:var(--text);font:600 13px var(--body);cursor:pointer}
+  .kk .chips-row button.on{color:var(--ink-c);border-color:var(--cyan);background:linear-gradient(135deg,var(--cyan),var(--cyan-2))}
+  .kk .pg{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin:8px 0 0;font-size:13px;color:var(--dim)}
+  .kk .pg button{min-height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--edge-strong);background:rgba(var(--w-rgb),.06);color:var(--text);cursor:pointer}
+  .kk .pg button:disabled{opacity:.4;cursor:default}
+  .kk .kk-res .table-wrap{max-height:60vh}
+  .kk select.kk-b{min-height:34px;padding:2px 8px;width:auto}
+  .kk tr.pick td{background:rgba(var(--c-rgb),.12)}
+  .kk .kk-hl{color:var(--amber);font-weight:700}
+  @media print{
+    body.kkp{background:#fff !important;color:#000 !important}
+    body.kkp .topbar,body.kkp .tabbar,body.kkp #subSw,body.kkp .kk-noprint,body.kkp .toast{display:none !important}
+    body.kkp .view:not(#viewKalk){display:none !important}
+    body.kkp .kk,body.kkp .table-wrap{overflow:visible !important;max-height:none !important}
+    body.kkp *{color:#000 !important;background:transparent !important;box-shadow:none !important}
+    body.kkp td,body.kkp th{border-bottom:1px solid #999 !important}
+  }
 </style>
 <style id="grpnavcss">
   .grpnav{display:flex;gap:4px;padding:3px;border:1px solid var(--edge);border-radius:14px;background:rgba(var(--w-rgb),.04);min-width:0;flex:0 1 auto}
@@ -1057,6 +1076,38 @@
       </div>
     </section>
     <datalist id="dlKikc"></datalist><datalist id="dlBon"></datalist><datalist id="dlRes"></datalist><datalist id="dlItem"></datalist>
+
+    <section class="view list" id="viewKalk" aria-label="Kalkulator Kimia">
+      <div class="ik kk" id="kkBox">
+        <div class="lstate" id="kkState"></div>
+        <div id="kkMain" hidden>
+          <div class="kk-noprint">
+            <div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input class="input" id="kkQ" type="search" placeholder="Cari lot / KIKC, kode resep, no DBB, atau nama kimia" autocomplete="off" aria-label="Cari lot"></div>
+            <div class="chips-row" id="kkF">
+              <button type="button" data-f="ALL" class="on">Semua field</button><button type="button" data-f="KIKC">Lot / KIKC</button><button type="button" data-f="RESEP">Kode resep</button><button type="button" data-f="DBB">No DBB</button><button type="button" data-f="KIMIA">Nama kimia</button>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>KIKC</th><th>NO DBB</th><th>KODE RESEP</th><th>WARNA</th><th>BAHAN KIMIA</th><th></th></tr></thead><tbody id="kkL"></tbody></table></div>
+            <div class="pg" id="kkPg"></div>
+          </div>
+          <div class="kk-res" id="kkSel" hidden>
+            <h4>Lot terpilih</h4>
+            <div class="lnote" id="kkInfo"></div>
+            <div class="ik-grid kk-noprint">
+              <label>BERAT ACUAN RESEP (KG)<input class="input" id="kkAcKg" type="text" inputmode="decimal"></label>
+              <label>VOLUME ACUAN (L)<input class="input" id="kkAcVol" type="text" inputmode="decimal"></label>
+              <label>MESIN (KAPASITAS)<select class="input" id="kkMc"></select></label>
+              <label>BERAT BENANG BARU (KG)<input class="input" id="kkKg" type="text" inputmode="decimal"></label>
+              <label>VOLUME AIR (LITER)<input class="input" id="kkVol" type="text" inputmode="decimal"></label>
+              <label>LIQUOR RATIO (1 : N)<input class="input" id="kkLr" type="text" inputmode="decimal"></label>
+            </div>
+            <div class="lnote" id="kkWarn"></div>
+            <div class="table-wrap"><table><thead><tr><th>#</th><th>NAMA KIMIA</th><th>GRAM RESEP</th><th>IKUT</th><th>FAKTOR</th><th>KEBUTUHAN (GRAM)</th><th>KEBUTUHAN (KG)</th></tr></thead><tbody id="kkR"></tbody></table></div>
+            <div class="ik-act kk-noprint"><button type="button" class="btn-sm" id="kkCsv">Unduh CSV</button><button type="button" class="btn-sm" id="kkPrint">Cetak</button><button type="button" class="btn-sm primary" id="kkToIk">Kirim ke Input Kimia Manual</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Tab bawah Page 3: tambahkan <button class="tab" data-view="..."> di sini -->
@@ -1066,6 +1117,7 @@
     <button type="button" class="tab" data-grp="resep" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>Resep</button>
     <button type="button" class="tab" data-grp="mutasi" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 18V9M10 18V5M16 18v-7M22 18H2"/></svg>Mutasi</button>
     <button type="button" class="tab" data-grp="ik" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>Input Kimia</button>
+    <button type="button" class="tab" data-grp="kalk" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/></svg>Kalkulator</button>
     <!-- Tab Kamus disembunyikan (section viewKamus tetap ada). -->
   </nav>
 
@@ -1880,7 +1932,7 @@
   });
 
   /* ---------- Input Kimia (Aktif = dari lot/bon, Manual = bebas) ---------- */
-  var IK = { byK: {}, byB: {}, recs: {}, recFirst: {}, items: {}, hist: null, A: null, M: { rows: [] }, busy: false };
+  var IK = { pend: null, byK: {}, byB: {}, recs: {}, recFirst: {}, items: {}, hist: null, A: null, M: { rows: [] }, busy: false };
   function ikPrep() {
     IK.byK = {}; IK.byB = {}; IK.recs = {}; IK.recFirst = {}; IK.items = {};
     ((KIM.bon && KIM.bon.rows) || []).forEach(function (r) {
@@ -2037,6 +2089,7 @@
       st.style.display = 'none'; st.innerHTML = ''; bd.hidden = false;
       if (m === 'A') { if (!IK.A) ikAShow(); } else if (!IK.M.rows.length) ikTable('M', []);
       if (!/^DYG|^DBM/.test($('#ikId' + m).value)) ikNextId(m);
+      if (m === 'M' && IK.pend) { var pd = IK.pend; IK.pend = null; $('#ikKM').value = pd.kikc; $('#ikBM').value = pd.bon; $('#ikRM').value = pd.rec; ikTable('M', IK.M.rows); ikNote('M', 'Dari Kalkulator: qty sudah diskalakan ke berat baru. Pilih kebutuhan lalu simpan.'); }
       ikHist(false);
     }).catch(function (e) {
       st.style.display = ''; bd.hidden = true;
@@ -2068,14 +2121,124 @@
       IK.M.rows.splice(+b.getAttribute('data-i'), 1); ikTable('M', IK.M.rows);
     });
   })();
-  var VIEWS = { ika: 'IkA', ikm: 'IkM', lot: 'Lot', resep: 'Resep', conf: 'Conf', open: 'Open', fin: 'Fin', kamus: 'Kamus', booking: 'Booking', rencana: 'Rencana', real: 'Real', mutasi: 'Mutasi', kritikal: 'Kritikal', cek: 'Cek' }, curView = 'booking';
+
+  /* ---------- Kalkulator Kimia: resep lot (RESEPDB > RSP) diskalakan ke berat benang / volume air baru ---------- */
+  var KK = { q: '', f: 'ALL', page: 1, sel: null, items: [], acKg: 0, acVol: 0, kg: 0, vol: 0, lr: 8, mesin: '', kap: {}, names: null, nSrc: null, list: [], busy: false };
+  var KK_PS = 6;
+  function kkNames() {
+    if (KK.names && KK.nSrc === KIM.resep) return KK.names;
+    var names = {}, color = {};
+    KIM.resep.rows.forEach(function (r) { var k = kc(r[0]); names[k] = (names[k] || '') + ' ' + String(r[4] || r[3] || '').toLowerCase(); if (r[6] && !color[k]) color[k] = r[6]; });
+    KK.names = { n: names, c: color }; KK.nSrc = KIM.resep;
+    return KK.names;
+  }
+  function kkFilter() {
+    var q = String(KK.q || '').toLowerCase().trim(), nn = kkNames(), L = ((KIM.bon && KIM.bon.rows) || []).filter(function (r) { return r[3] === 'Confirmed' || r[3] === 'Canceled'; });
+    if (q) L = L.filter(function (r) {
+      var a = String(r[0]).toLowerCase(), b = String(r[1]).toLowerCase(), c = String(r[2]).toLowerCase(), d = nn.n[kc(r[0])] || '';
+      if (KK.f === 'KIKC') return a.indexOf(q) >= 0;
+      if (KK.f === 'RESEP') return b.indexOf(q) >= 0;
+      if (KK.f === 'DBB') return c.indexOf(q) >= 0;
+      if (KK.f === 'KIMIA') return d.indexOf(q) >= 0;
+      return a.indexOf(q) >= 0 || b.indexOf(q) >= 0 || c.indexOf(q) >= 0 || d.indexOf(q) >= 0;
+    });
+    KK.list = L; return L;
+  }
+  function kkDrawList() {
+    var L = kkFilter(), pages = Math.max(1, Math.ceil(L.length / KK_PS)); if (KK.page > pages) KK.page = pages;
+    var from = (KK.page - 1) * KK_PS, nn = kkNames(), q = String(KK.q || '').toLowerCase().trim(), h = '';
+    L.slice(from, from + KK_PS).forEach(function (r, i) {
+      var k = kc(r[0]), nm = [], R = KIM.resep.rows, ix = resepIndex().byK[k] || [];
+      ix.forEach(function (j) { if (prefSama(kc(R[j][2]), kc(r[1])) && (kc(R[j][1]) === kc(r[2]) || true)) { var n = R[j][4] || R[j][3]; if (n && nm.indexOf(n) < 0) nm.push(n); } });
+      var chips = nm.slice(0, 3).map(function (n) { return '<span' + (q && String(n).toLowerCase().indexOf(q) >= 0 ? ' class="kk-hl"' : '') + '>' + esc(n) + '</span>'; }).join(', ') + (nm.length > 3 ? ' <small>+' + (nm.length - 3) + ' lagi</small>' : '');
+      var on = KK.sel && KK.sel.kikc === r[0] && KK.sel.bon === r[2];
+      h += '<tr' + (on ? ' class="pick"' : '') + '><td><b>' + esc(r[0]) + '</b></td><td><span class="' + (r[3] === 'Canceled' ? 'st-x' : 'st-c') + '">' + esc(r[2]) + '</span></td><td>' + esc(r[1]) + '</td><td>' + esc(nn.c[k] || '') + '</td><td>' + (chips || '-') + '</td><td><button type="button" class="btn-sm kk-pick" data-i="' + (from + i) + '" style="margin:0;min-height:34px">' + (on ? 'Aktif' : 'Pilih') + '</button></td></tr>';
+    });
+    $('#kkL').innerHTML = h || '<tr><td colspan="6" style="text-align:center;color:var(--dim)">Tidak ada lot yang cocok.</td></tr>';
+    $('#kkPg').innerHTML = '<span>' + (L.length ? (from + 1) + '–' + Math.min(from + KK_PS, L.length) + ' dari ' + L.length + ' bon' : '0 bon') + '</span><button type="button" data-pg="-1"' + (KK.page <= 1 ? ' disabled' : '') + '>&lsaquo;</button><span>' + KK.page + ' / ' + pages + '</span><button type="button" data-pg="1"' + (KK.page >= pages ? ' disabled' : '') + '>&rsaquo;</button>';
+  }
+  function kkNum(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; }
+  function kkSetFields(except) {
+    var set = function (id, v) { if (id !== except) $(id).value = v ? String(v).replace('.', ',') : ''; };
+    set('#kkAcKg', KK.acKg); set('#kkAcVol', KK.acVol); set('#kkKg', KK.kg); set('#kkVol', KK.vol); set('#kkLr', KK.lr);
+  }
+  function kkFactor(basis) {
+    var fb = KK.acKg > 0 ? KK.kg / KK.acKg : 1, fv = KK.acVol > 0 ? KK.vol / KK.acVol : fb;
+    return basis === 'volume' ? fv : basis === 'tetap' ? 1 : fb;
+  }
+  function kkCalc() {
+    var tot = 0, h = '';
+    KK.items.forEach(function (it, i) {
+      var f = kkFactor(it.basis), need = it.gram * f; it.need = need; tot += need;
+      h += '<tr><td>' + (i + 1) + '</td><td>' + esc(it.item) + '</td><td>' + fmtId(it.gram, 2) + '</td><td><select class="input kk-b" data-i="' + i + '"><option value="berat"' + (it.basis === 'berat' ? ' selected' : '') + '>Berat benang</option><option value="volume"' + (it.basis === 'volume' ? ' selected' : '') + '>Volume air</option><option value="tetap"' + (it.basis === 'tetap' ? ' selected' : '') + '>Tetap</option></select></td><td>&times; ' + fmtId(f, 4) + '</td><td><b>' + fmtId(need, 2) + '</b></td><td>' + fmtId(need / 1000, 5) + '</td></tr>';
+    });
+    if (KK.items.length) h += '<tr class="tot"><td></td><td>TOTAL</td><td>' + fmtId(KK.items.reduce(function (a, x) { return a + x.gram; }, 0), 2) + '</td><td></td><td></td><td>' + fmtId(tot, 2) + '</td><td>' + fmtId(tot / 1000, 5) + '</td></tr>';
+    $('#kkR').innerHTML = h || '<tr><td colspan="7" style="text-align:center;color:var(--dim)">Resep lot ini tidak ditemukan di sheet RSP.</td></tr>';
+    var w = [];
+    if (!(KK.acKg > 0)) w.push('Berat acuan resep belum diketahui: isi berat lot asal resep agar hasil benar (sekarang faktor = 1).');
+    var cap = KK.mesin && KK.kap[KK.mesin]; if (cap && KK.kg > cap) w.push('Berat ' + fmtId(KK.kg, 1) + ' kg melebihi kapasitas mesin ' + KK.mesin + ' (' + cap + ' kg per siklus).');
+    var n = $('#kkWarn'); n.textContent = w.join(' '); n.style.color = w.length ? 'var(--amber)' : '';
+  }
+  function kkPick(i) {
+    var r = KK.list[i]; if (!r || KK.busy) return;
+    KK.sel = { kikc: r[0], rec: r[1], bon: r[2], st: r[3] }; KK.busy = true; kkDrawList();
+    var info = $('#kkInfo'); $('#kkSel').hidden = false; info.textContent = 'Memuat resep ' + r[0] + ' dari RSP...';
+    gs('kalkLot', r[0], r[2], r[1]).then(function (x) {
+      if (!x || x.error) throw new Error((x && x.error) || 'Server tidak mengembalikan data.');
+      KK.items = x.items.map(function (it) { return { item: it.item, raw: it.raw, gram: Number(it.gram) || 0, basis: 'berat' }; });
+      KK.kap = x.kap || {}; KK.acKg = Number(x.kg) || 0; KK.kg = KK.acKg; KK.lr = KK.lr || 8;
+      KK.vol = KK.kg ? Math.round(KK.kg * KK.lr) : 0; KK.acVol = KK.acKg ? Math.round(KK.acKg * KK.lr) : 0;
+      KK.mesin = String(x.mesin || '').replace(/\s+/g, '').toUpperCase();
+      var ms = Object.keys(KK.kap); $('#kkMc').innerHTML = '<option value="">- bebas -</option>' + ms.map(function (m) { return '<option value="' + m + '"' + (m === KK.mesin ? ' selected' : '') + '>' + m + ' &bull; ' + KK.kap[m] + ' kg</option>'; }).join('');
+      info.innerHTML = '<b>' + esc(r[0]) + '</b> &middot; ' + esc(r[2]) + ' (' + esc(r[3]) + ') &middot; resep ' + esc(r[1]) + (x.warna ? ' &middot; ' + esc(x.warna) : '') + (x.benang ? ' &middot; ' + esc(x.benang) : '') + (x.mesin ? ' &middot; mesin ' + esc(x.mesin) : '') + (x.kg ? ' &middot; ' + fmtId(x.kg, 1) + ' kg' : '') + ' &middot; ' + KK.items.length + ' item (sumber: RESEPDB &gt; RSP)';
+      kkSetFields(''); kkCalc();
+    }).catch(function (e) { info.textContent = 'Gagal memuat: ' + errMsg(e); }).then(function () { KK.busy = false; kkDrawList(); });
+  }
+  function kkCsv() {
+    if (!KK.sel || !KK.items.length) return;
+    var q = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
+    var L = ['Kalkulator Kimia;' + KK.sel.kikc + ';' + KK.sel.bon + ';' + KK.sel.rec + ';berat ' + KK.kg + ' kg;volume ' + KK.vol + ' L', ['No', 'Nama Kimia', 'Gram Resep', 'Ikut', 'Faktor', 'Kebutuhan (Gram)', 'Kebutuhan (Kg)'].join(';')];
+    KK.items.forEach(function (it, i) { L.push([i + 1, q(it.item), String(it.gram).replace('.', ','), it.basis, String(kkFactor(it.basis)).replace('.', ','), String(Math.round(it.need * 1e4) / 1e4).replace('.', ','), String(Math.round(it.need / 1000 * 1e5) / 1e5).replace('.', ',')].join(';')); });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'Kalkulator_' + KK.sel.kikc + '_' + KK.kg + 'kg.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function openKalk() {
+    var st = $('#kkState'), mn = $('#kkMain');
+    if (!(KIM.resep && KIM.bon)) { st.style.display = ''; st.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>'; mn.hidden = true; }
+    Promise.all([loadKim('resep'), loadKim('bon')]).then(function () { st.style.display = 'none'; st.innerHTML = ''; mn.hidden = false; kkDrawList(); })
+      .catch(function (e) { st.style.display = ''; mn.hidden = true; st.innerHTML = '<div class="state">' + esc(errMsg(e)) + '<br><button type="button" class="btn-sm" data-retry="kalk">Coba lagi</button></div>'; });
+  }
+  (function kkWire() {
+    var t = null;
+    $('#kkQ').addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { KK.q = $('#kkQ').value; KK.page = 1; kkDrawList(); }, 150); });
+    $('#kkF').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-f]') : null; if (!b) return; KK.f = b.getAttribute('data-f'); KK.page = 1; $$('#kkF button').forEach(function (x) { x.classList.toggle('on', x === b); }); kkDrawList(); });
+    $('#kkPg').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-pg]') : null; if (!b) return; KK.page += +b.getAttribute('data-pg'); kkDrawList(); });
+    $('#kkL').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('.kk-pick') : null; if (b) kkPick(+b.getAttribute('data-i')); });
+    $('#kkAcKg').addEventListener('input', function () { KK.acKg = kkNum(this.value); kkCalc(); });
+    $('#kkAcVol').addEventListener('input', function () { KK.acVol = kkNum(this.value); kkCalc(); });
+    $('#kkKg').addEventListener('input', function () { KK.kg = kkNum(this.value); KK.vol = Math.round(KK.kg * KK.lr); kkSetFields('#kkKg'); kkCalc(); });
+    $('#kkVol').addEventListener('input', function () { KK.vol = kkNum(this.value); if (KK.kg > 0) KK.lr = Math.round(KK.vol / KK.kg * 10) / 10; kkSetFields('#kkVol'); kkCalc(); });
+    $('#kkLr').addEventListener('input', function () { KK.lr = kkNum(this.value) || 1; KK.vol = Math.round(KK.kg * KK.lr); kkSetFields('#kkLr'); kkCalc(); });
+    $('#kkMc').addEventListener('change', function () { KK.mesin = this.value; var c = KK.kap[KK.mesin]; if (c > 0) { KK.kg = c; KK.vol = Math.round(KK.kg * KK.lr); kkSetFields(''); } kkCalc(); });
+    $('#kkR').addEventListener('change', function (e) { var s = e.target; if (!s.classList.contains('kk-b')) return; KK.items[+s.getAttribute('data-i')].basis = s.value; kkCalc(); });
+    $('#kkCsv').addEventListener('click', kkCsv);
+    $('#kkPrint').addEventListener('click', function () { document.body.classList.add('kkp'); setTimeout(function () { window.print(); setTimeout(function () { document.body.classList.remove('kkp'); }, 300); }, 50); });
+    $('#kkToIk').addEventListener('click', function () {
+      if (!KK.sel || !KK.items.length) { toast('Pilih lot dulu.', 'warn', 4000); return; }
+      IK.M.rows = KK.items.filter(function (it) { return it.need > 0; }).map(function (it) { return { item: it.item, raw: it.raw, gram: Math.round(it.need * 1e4) / 1e4 }; });
+      IK.pend = { kikc: KK.sel.kikc, bon: KK.sel.bon, rec: KK.sel.rec };
+      showView('ikm');
+    });
+  })();
+  var VIEWS = { kalk: 'Kalk', ika: 'IkA', ikm: 'IkM', lot: 'Lot', resep: 'Resep', conf: 'Conf', open: 'Open', fin: 'Fin', kamus: 'Kamus', booking: 'Booking', rencana: 'Rencana', real: 'Real', mutasi: 'Mutasi', kritikal: 'Kritikal', cek: 'Cek' }, curView = 'booking';
   /* Tab bawah = 4 kelompok; tiap kelompok punya sub tab (Stok: Booking/Rencana/Kritikal, Lot & Bon: Confirmed/Opened/Multi-Bon, Resep: Per Item/Per Lot) */
   var GROUPS = {
     stok: { last: 'booking', subs: [['booking', 'Booking'], ['rencana', 'Rencana'], ['real', 'Realisasi'], ['kritikal', 'Kritikal']] },
     lot: { last: 'conf', subs: [['conf', 'Confirmed'], ['open', 'Opened'], ['fin', 'Finish'], ['cek', 'Multi-Bon']] },
     resep: { last: 'resep', subs: [['resep', 'Per Item'], ['lot', 'Per Lot']] },
     mutasi: { last: 'mutasi', subs: [['mutasi', 'Mutasi']] },
-    ik: { last: 'ika', subs: [['ika', 'Aktif'], ['ikm', 'Manual']] }
+    ik: { last: 'ika', subs: [['ika', 'Aktif'], ['ikm', 'Manual']] },
+    kalk: { last: 'kalk', subs: [['kalk', 'Kalkulator']] }
   };
   function grpOfView(name) { var r = ''; Object.keys(GROUPS).forEach(function (g) { GROUPS[g].subs.forEach(function (x) { if (x[0] === name) r = g; }); }); return r; }
   /* ---------- Kunci Input Kimia (sandi; kunci di sisi aplikasi, diingat 8 jam di perangkat ini) ---------- */
@@ -2113,7 +2276,7 @@
     var sw = $('#subSw'), subs = g ? GROUPS[g].subs : [];
     sw.hidden = subs.length < 2;
     sw.innerHTML = subs.length < 2 ? '' : subs.map(function (x) { return '<button type="button" role="tab" class="' + (x[0] === name ? 'on' : '') + '" data-sv="' + x[0] + '" aria-selected="' + (x[0] === name) + '">' + x[1] + '</button>'; }).join('');
-    if (name === 'ika' || name === 'ikm') openIk(name); else if (name === 'lot') openLot(); else if (name === 'rencana') openRencana(false); else if (name === 'real') openReal(false); else openTable(name, VIEWS[name]);
+    if (name === 'kalk') openKalk(); else if (name === 'ika' || name === 'ikm') openIk(name); else if (name === 'lot') openLot(); else if (name === 'rencana') openRencana(false); else if (name === 'real') openReal(false); else openTable(name, VIEWS[name]);
   }
   $$('.tab').forEach(function (b) { b.addEventListener('click', function () { var g = b.getAttribute('data-grp'); if (GROUPS[g]) showView(GROUPS[g].last); }); });
   $('#subSw').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-sv]') : null; if (b) showView(b.getAttribute('data-sv')); });

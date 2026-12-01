@@ -156,6 +156,7 @@ const API_FUNCS = {
   cariPlan: function (a) { return cariPlan(a[0]); },
   cariWod: function (a) { return cariWod(a[0]); },
   getKimia: function (a) { return getKimia(a[0], a[1]); },
+  kalkLot: function (a) { return kalkLot(a[0], a[1], a[2]); },
   saveKimiaOut: function (a) { return saveKimiaOut(a[0], a[1]); },
   getKimiaOut: function (a) { return getKimiaOut(a[0]); },
   kimiaOutNext: function (a) { return kimiaOutNext(a[0]); },
@@ -3627,5 +3628,73 @@ function getKimiaOut(jenis) {
       t[7].push([r[7], r[8]]);
     });
     return { success: true, rows: order.reverse().slice(0, 60).map(function (k) { return map[k]; }) };
+  } catch (e) { return { error: e.message }; }
+}
+
+// ===== Pembersih Input Kimia (jalankan MANUAL dari editor Apps Script: pilih fungsi resetInputKimia lalu Run) =====
+// Menghapus SEMUA baris data (judul kolom tetap) di sheet "Input Kimia" (spreadsheet ini) dan sheet "mutasi" (RESEPDB).
+// Nomor ID otomatis kembali ke 00001 karena nomor urut dihitung dari isi sheet. Tidak bisa dibatalkan.
+function resetInputKimia() {
+  const out = [];
+  const lock = lock_();
+  try {
+    const sh = kimiaOutSheet_();
+    const n1 = Math.max(sh.getLastRow() - 1, 0);
+    if (n1 > 0) sh.getRange(2, 1, n1, sh.getLastColumn()).clearContent();
+    out.push('Input Kimia: ' + n1 + ' baris dihapus');
+    const ms = kimiaMutSheet_();
+    const n2 = Math.max(ms.getLastRow() - 1, 0);
+    if (n2 > 0) ms.getRange(2, 1, n2, ms.getLastColumn()).clearContent();
+    out.push('mutasi (RESEPDB): ' + n2 + ' baris dihapus');
+    SpreadsheetApp.flush();
+  } finally { unlock_(lock); }
+  try { Logger.log(out.join(' | ')); } catch (e) { /* abaikan */ }
+  return out.join(' | ');
+}
+
+// ===== Kalkulator Kimia (Page 3): resep sebuah lot dibaca LANGSUNG dari RESEPDB > sheet RSP =====
+// Kolom RSP yang dipakai (sama dengan sinkron RESEP di resep.gs): B = wod_no (KIKC), F = no bon, G = kode resep, N = nama bahan, U = jumlah (gram).
+// Item Kamus dicocokkan lewat sheet Kamus (kolom A atau B -> kolom C). Berat lot, mesin, warna, benang diambil dari tab WOD bila ada.
+function kalkLot(kikc, bon, rec) {
+  try {
+    if (typeof RSP_ID_DB === 'undefined') throw new Error('File resep.gs belum ada di project Apps Script ini.');
+    const kk = normKikc_(kikc);
+    if (!kk) throw new Error('KIKC kosong.');
+    const kc = function (x) { return String(x).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    const nm = function (x) { return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); };
+    const bb = kc(bon), rr = kc(rec);
+    const ss = SpreadsheetApp.openById(RSP_ID_DB), sh = ss.getSheetByName('RSP');
+    if (!sh) throw new Error('Sheet "RSP" tidak ditemukan di RESEPDB.');
+    const last = sh.getLastRow();
+    const v = last >= 2 ? sh.getRange(2, 1, last - 1, Math.max(21, sh.getLastColumn())).getValues() : [];
+    const peta = {};
+    try {
+      const ks = ss.getSheetByName('Kamus');
+      if (ks && ks.getLastRow() > 1) ks.getDataRange().getValues().slice(1).forEach(function (r) { [r[0], r[1]].forEach(function (x) { const n = nm(x); if (n && !(n in peta)) peta[n] = String(r[2]).trim(); }); });
+    } catch (eK) { /* tanpa Kamus: nama asli */ }
+    const cand = v.filter(function (r) {
+      if (normKikc_(r[1]) !== kk) return false;
+      const c = kc(r[6]);
+      return !rr || !c || c === rr || c.indexOf(rr) === 0 || rr.indexOf(c) === 0;
+    });
+    const exact = cand.filter(function (r) { return kc(r[5]) === bb; });
+    const use = exact.length ? exact : cand;
+    const items = use.map(function (r) { const raw = String(r[13]).trim(), it = peta[nm(raw)]; return { item: it || raw, raw: raw, gram: mutasiNum_(r[20]) }; }).filter(function (x) { return x.raw || x.item; });
+    const out = { success: true, items: items, kg: 0, mesin: '', warna: '', benang: '', supplier: '', kap: MESIN_KAPASITAS, rows: cand.length };
+    try {
+      const w = getList('wod', false);
+      if (w && w.rows && w.headers) {
+        const H = w.headers, ix = function (n) { return H.indexOf(n); };
+        let kg = 0, mesin = '';
+        w.rows.forEach(function (r) {
+          if (normKikc_(r[0]) !== kk) return;
+          if (!out.warna) { out.warna = str_(r[ix('WARNA')]); out.benang = str_(r[ix('NO BENANG')]); out.supplier = str_(r[ix('SUPPLIER')]); }
+          if (!kg) kg = mutasiNum_(r[ix('KG')]);
+          if (!mesin) mesin = str_(r[ix('MESIN')]);
+        });
+        out.kg = kg; out.mesin = mesin;
+      }
+    } catch (eW) { /* berat diisi manual */ }
+    return out;
   } catch (e) { return { error: e.message }; }
 }
