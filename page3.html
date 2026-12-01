@@ -1053,6 +1053,7 @@
         <div class="ik-act"><button type="button" class="btn-sm primary" id="ikSvA">Simpan</button><button type="button" class="btn-sm" id="ikRsA">Kosongkan</button></div>
         <h4>Riwayat terakhir</h4>
         <div id="ikHA"></div>
+        <div class="ik-act"><button type="button" class="btn-sm ik-clr" style="color:var(--rose);border-color:var(--rose)">Hapus semua riwayat</button></div>
       </div>
     </section>
     <section class="view list" id="viewIkM" aria-label="Input Kimia Manual">
@@ -1073,6 +1074,7 @@
         <div class="ik-act"><button type="button" class="btn-sm primary" id="ikSvM">Simpan</button><button type="button" class="btn-sm" id="ikRsM">Kosongkan</button></div>
         <h4>Riwayat terakhir</h4>
         <div id="ikHM"></div>
+        <div class="ik-act"><button type="button" class="btn-sm ik-clr" style="color:var(--rose);border-color:var(--rose)">Hapus semua riwayat</button></div>
       </div>
     </section>
     <datalist id="dlKikc"></datalist><datalist id="dlBon"></datalist><datalist id="dlRes"></datalist><datalist id="dlItem"></datalist>
@@ -2104,6 +2106,18 @@
     $('#ikRM').addEventListener('input', function () { ikMRef('r'); });
     $('#ikSvA').addEventListener('click', function () { ikSave('A'); });
     $('#ikSvM').addEventListener('click', function () { ikSave('M'); });
+    $$('.ik-clr').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!window.confirm('Hapus SEMUA riwayat Input Kimia (Aktif dan Manual), termasuk salinannya di RESEPDB > mutasi? Tidak bisa dibatalkan.')) return;
+        var t = window.prompt('Ketik HAPUS untuk melanjutkan.');
+        if (t === null || String(t).trim().toUpperCase() !== 'HAPUS') { toast('Dibatalkan.', 'warn', 3000); return; }
+        b.disabled = true;
+        gs('clearKimiaOut', MODE).then(function (r) {
+          if (!r || r.error) throw new Error((r && r.error) || 'Server tidak mengembalikan data.');
+          IK.hist = []; ikHistDraw(); ikNextId('A'); ikNextId('M'); toast('Riwayat dihapus. ' + (r.info || ''), 'ok', 7000);
+        }).catch(function (e) { toast('Gagal menghapus. ' + errMsg(e), 'err', 7000); }).then(function () { b.disabled = false; });
+      });
+    });
     $('#ikRsA').addEventListener('click', function () { ikReset('A'); });
     $('#ikRsM').addEventListener('click', function () { ikReset('M'); });
     $('#ikAddM').addEventListener('click', function () { IK.M.rows.push({ item: '', gram: '' }); ikTable('M', IK.M.rows); var q = $$('#ikTM .ik-n'); if (q.length) q[q.length - 1].focus(); });

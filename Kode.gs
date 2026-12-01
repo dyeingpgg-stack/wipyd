@@ -156,6 +156,7 @@ const API_FUNCS = {
   cariPlan: function (a) { return cariPlan(a[0]); },
   cariWod: function (a) { return cariWod(a[0]); },
   getKimia: function (a) { return getKimia(a[0], a[1]); },
+  clearKimiaOut: function (a) { return clearKimiaOut(a[0]); },
   kalkLot: function (a) { return kalkLot(a[0], a[1], a[2]); },
   saveKimiaOut: function (a) { return saveKimiaOut(a[0], a[1]); },
   getKimiaOut: function (a) { return getKimiaOut(a[0]); },
@@ -3634,6 +3635,11 @@ function getKimiaOut(jenis) {
 // ===== Pembersih Input Kimia (jalankan MANUAL dari editor Apps Script: pilih fungsi resetInputKimia lalu Run) =====
 // Menghapus SEMUA baris data (judul kolom tetap) di sheet "Input Kimia" (spreadsheet ini) dan sheet "mutasi" (RESEPDB).
 // Nomor ID otomatis kembali ke 00001 karena nomor urut dihitung dari isi sheet. Tidak bisa dibatalkan.
+// Dari aplikasi (tombol Hapus semua riwayat di Input Kimia, hanya Admin)
+function clearKimiaOut(mode) {
+  needAdmin_(mode);
+  return { success: true, info: resetInputKimia() };
+}
 function resetInputKimia() {
   const out = [];
   const lock = lock_();
