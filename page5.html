@@ -44,14 +44,14 @@
   }
 })();
 </script>
-<meta name="description" content="DyePocket Page 5">
+<meta name="description" content="DyePocket SPK">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DyePocket">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<title>DyePocket - Page 5</title>
+<title>DyePocket - SPK</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
@@ -752,6 +752,27 @@
   @media(max-height:480px) and (orientation:landscape){
     .grpnav .gbtn{min-height:30px;padding:0 10px;font-size:12px}
   }
+  html[data-mode="viewer"] #btnPage5,html[data-mode="pc"] #btnPage5,html[data-tabs] #btnPage5{display:none !important}
+</style>
+<style id="spkcss">
+  .spk{padding:14px;display:flex;flex-direction:column;gap:14px;min-height:0}
+  .spk-card{border:1px solid var(--edge);border-radius:16px;background:rgba(var(--w-rgb),.04);padding:18px;max-width:420px;width:100%;margin:6vh auto 0}
+  .spk-card h2{margin:0 0 4px;font:700 18px/1.2 var(--display);color:var(--text)}
+  .spk-card p{margin:0 0 14px;color:var(--dim);font-size:13px}
+  .spk label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px}
+  .spk input[type=text],.spk input[type=password]{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--edge);background:rgba(var(--w-rgb),.06);color:var(--text);font:500 15px var(--body,inherit)}
+  .spk input:focus{outline:none;border-color:rgba(var(--c-rgb),.6)}
+  .spk .btn{appearance:none;border:1px solid rgba(var(--c-rgb),.45);background:rgba(var(--c-rgb),.14);color:var(--cyan);font:600 14px var(--display);min-height:44px;padding:0 18px;border-radius:12px;cursor:pointer}
+  .spk .btn.ghost{border-color:var(--edge);background:transparent;color:var(--dim)}
+  .spk-card .btn{width:100%;margin-top:16px}
+  .spk-bar{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+  .spk-bar b{color:var(--text)}.spk-bar span{color:var(--dim);font-size:13px}
+  .spk-sub{display:flex;gap:4px;padding:3px;border:1px solid var(--edge);border-radius:14px;background:rgba(var(--w-rgb),.04);align-self:flex-start;max-width:100%;overflow-x:auto}
+  .spk-sub button{appearance:none;border:1px solid transparent;background:transparent;color:var(--dim);font:600 13px/1 var(--display);padding:0 14px;min-height:36px;border-radius:11px;cursor:pointer;white-space:nowrap}
+  .spk-sub button.on{color:var(--cyan);background:rgba(var(--c-rgb),.14);border-color:rgba(var(--c-rgb),.4)}
+  .spk-empty{border:1px dashed var(--edge);border-radius:14px;padding:28px 14px;text-align:center;color:var(--dim);font-size:14px}
+  .spk-draft{font-size:12px;color:var(--dim);text-align:center;margin-top:12px}
+  .spk .hidden,.spk [hidden]{display:none !important}
 </style>
 </head>
 <body>
@@ -766,7 +787,7 @@
       </svg>
       <div>
         <h1>DyePocket</h1>
-        <p id="subtitle">Page 5</p>
+        <p id="subtitle">SPK</p>
       </div>
     </div>
     <nav class="grpnav" id="grpNav" aria-label="Grup menu">
@@ -774,6 +795,7 @@
       <button type="button" class="gbtn" id="btnPage2" data-g="2">Packing</button>
       <button type="button" class="gbtn" id="btnPage3" data-g="3">Kimia</button>
       <button type="button" class="gbtn" id="btnPage4" data-g="4">Corak</button>
+      <button type="button" class="gbtn on" id="btnPage5" data-g="5" aria-current="page">SPK</button>
     </nav>
     <div class="top-actions">
       <button type="button" class="icon-btn" id="btnTheme" aria-label="Ganti mode terang atau gelap" title="Mode terang / gelap">
@@ -787,13 +809,39 @@
   </header>
 
   <main id="main" class="is-data">
-    <section class="view list active" id="viewP5" aria-label="Page 5">
-      <div class="lstate"><div class="state">Page 5 masih kosong. Isinya akan ditambahkan nanti.</div></div>
-    </section>
+    <section class="view list active" id="viewIn" aria-label="Input Nilai"><div class="spk">
+      <div class="spk-card" id="spkLogin">
+        <h2>Login Input Nilai</h2>
+        <p>Masuk dengan user dan password untuk mengisi nilai.</p>
+        <form id="spkForm" autocomplete="off">
+          <label for="spkUser">User</label>
+          <input type="text" id="spkUser" autocapitalize="off" autocomplete="username" spellcheck="false">
+          <label for="spkPass">Password</label>
+          <input type="password" id="spkPass" autocomplete="current-password">
+          <button type="submit" class="btn" id="spkGo">Masuk</button>
+        </form>
+        <div class="spk-draft">Draf: login belum terhubung ke spreadsheet. Sementara user dan password apa saja bisa masuk.</div>
+      </div>
+      <div id="spkIn" hidden>
+        <div class="spk-bar"><div><b id="spkWho"></b> <span>sedang masuk</span></div><button type="button" class="btn ghost" id="spkOut">Keluar</button></div>
+        <div class="spk-empty" style="margin-top:14px">Form Input Nilai masih kosong. Isinya akan ditambahkan setelah spreadsheet siap.</div>
+      </div>
+    </div></section>
+    <section class="view list" id="viewHr" aria-label="HRMS"><div class="spk">
+      <div class="spk-sub" role="tablist" aria-label="Sub tab HRMS">
+        <button type="button" class="on" data-hr="emp" role="tab" aria-selected="true">Employe</button>
+        <button type="button" data-hr="nil" role="tab" aria-selected="false">Penilaian</button>
+        <button type="button" data-hr="abs" role="tab" aria-selected="false">Absensi</button>
+      </div>
+      <div class="spk-empty" id="hrEmp" data-hrp="emp">Employe: masih kosong. Data karyawan akan ditambahkan nanti.</div>
+      <div class="spk-empty" id="hrNil" data-hrp="nil" hidden>Penilaian: masih kosong. Data penilaian akan ditambahkan nanti.</div>
+      <div class="spk-empty" id="hrAbs" data-hrp="abs" hidden>Absensi: masih kosong. Data absensi akan ditambahkan nanti.</div>
+    </div></section>
   </main>
 
-  <nav class="tabbar" aria-label="Menu Page 5">
-    <button type="button" class="tab active" data-view="p5" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12h6"/></svg>Page 5</button>
+  <nav class="tabbar" aria-label="Menu SPK">
+    <button type="button" class="tab active" data-view="in" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Input Nilai</button>
+    <button type="button" class="tab" data-view="hr" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8-.3 5 1.6 5 4.8"/></svg>HRMS</button>
   </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -903,7 +951,7 @@
     location.href = 'index.html' + (q.length ? '?' + q.join('&') : '');
   }
   /* ---------- Menu grup (Produksi, Packing, Kimia, Corak) ---------- */
-  var GRP_CUR = 0, GRP_FILES = ['index.html', 'page2.html', 'page3.html', 'page4.html'];
+  var GRP_CUR = 5, GRP_FILES = ['index.html', 'page2.html', 'page3.html', 'page4.html', 'page5.html'];
   function grpOpen(n) {
     if (n === GRP_CUR) return;
     if (n === 1) lsDel('wipyd_hometab');
@@ -941,6 +989,32 @@
     location.href = 'page3.html' + (q.length ? '?' + q.join('&') : '');
   }
   var TABS = (ROOT.getAttribute('data-tabs') || '').split(',').filter(Boolean);
+
+  /* ---------- Tab SPK: Input Nilai, HRMS ---------- */
+  var SPK_DRAFT = true;   // draf: login belum terhubung ke spreadsheet. Ganti dengan pengecekan server (gs) saat spreadsheet siap.
+  function spkShowView(v) {
+    $$('main .view').forEach(function (x) { x.classList.toggle('active', x.id === (v === 'hr' ? 'viewHr' : 'viewIn')); });
+    $$('.tabbar .tab').forEach(function (t) { var on = t.getAttribute('data-view') === v; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  }
+  $$('.tabbar .tab').forEach(function (t) { t.addEventListener('click', function () { spkShowView(t.getAttribute('data-view')); }); });
+  function hrShow(k) {
+    $$('.spk-sub button').forEach(function (b) { var on = b.getAttribute('data-hr') === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $$('[data-hrp]').forEach(function (p) { p.hidden = p.getAttribute('data-hrp') !== k; });
+  }
+  $$('.spk-sub button').forEach(function (b) { b.addEventListener('click', function () { hrShow(b.getAttribute('data-hr')); }); });
+  function spkSession(u) {
+    var on = !!u; $('#spkLogin').hidden = on; $('#spkIn').hidden = !on; $('#spkWho').textContent = u || '';
+    try { if (on) sessionStorage.setItem('wipyd_spk_user', u); else sessionStorage.removeItem('wipyd_spk_user'); } catch (e) { /* abaikan */ }
+  }
+  $('#spkForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var u = $('#spkUser').value.trim(), p = $('#spkPass').value;
+    if (!u || !p) { toast('User dan password wajib diisi.', 'warn'); return; }
+    if (SPK_DRAFT) { $('#spkPass').value = ''; spkSession(u); return; }
+    toast('Login belum tersedia.', 'warn');
+  });
+  $('#spkOut').addEventListener('click', function () { spkSession(''); $('#spkUser').value = ''; });
+  try { var su = sessionStorage.getItem('wipyd_spk_user'); if (su) spkSession(su); } catch (e) { /* abaikan */ }
 
   $('#btnRefresh').addEventListener('click', function () { location.reload(); });
 

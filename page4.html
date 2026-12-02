@@ -761,6 +761,7 @@
   .subsw button:hover{color:var(--text)}
   .subsw button.on{color:var(--cyan);background:rgba(var(--c-rgb),.14);border-color:rgba(var(--c-rgb),.4)}
   .tabbar .tab[data-sub]{display:none !important}
+  html[data-mode="viewer"] #btnPage5,html[data-mode="pc"] #btnPage5,html[data-tabs] #btnPage5{display:none !important}
 </style>
 </head>
 <body>
@@ -783,6 +784,7 @@
       <button type="button" class="gbtn" id="btnPage2" data-g="2">Packing</button>
       <button type="button" class="gbtn" id="btnPage3" data-g="3">Kimia</button>
       <button type="button" class="gbtn on" id="btnPage4" data-g="4" aria-current="page">Corak</button>
+      <button type="button" class="gbtn" id="btnPage5" data-g="5">SPK</button>
     </nav>
     <div class="top-actions">
       <button type="button" class="icon-btn" id="btnTheme" aria-label="Ganti mode terang atau gelap" title="Mode terang / gelap">
@@ -974,7 +976,7 @@
     location.href = 'index.html' + (q.length ? '?' + q.join('&') : '');
   }
   /* ---------- Menu grup (Produksi, Packing, Kimia, Corak) ---------- */
-  var GRP_CUR = 4, GRP_FILES = ['index.html', 'page2.html', 'page3.html', 'page4.html'];
+  var GRP_CUR = 4, GRP_FILES = ['index.html', 'page2.html', 'page3.html', 'page4.html', 'page5.html'];
   function grpOpen(n) {
     if (n === GRP_CUR) return;
     if (n === 1) lsDel('wipyd_hometab');

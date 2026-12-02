@@ -743,6 +743,7 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
   .tabbar .tab[data-sub]{display:none !important}
   #dataSw{margin:10px 12px 0}
   html[data-mode="pc"] #dataSw{display:none !important}
+  html[data-mode="viewer"] #btnPage5,html[data-mode="pc"] #btnPage5,html[data-tabs] #btnPage5{display:none !important}
 </style>
 </head>
 <body>
@@ -766,6 +767,7 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
       <button type="button" class="gbtn" id="btnPage2" data-g="2">Packing</button>
       <button type="button" class="gbtn" id="btnPage3" data-g="3">Kimia</button>
       <button type="button" class="gbtn" id="btnPage4" data-g="4">Corak</button>
+      <button type="button" class="gbtn" id="btnPage5" data-g="5">SPK</button>
     </nav>
     <div class="top-actions">
       <button type="button" class="qpill" id="qPill" hidden aria-live="polite" title="Ketuk untuk kirim ulang"></button>
@@ -5993,7 +5995,17 @@ var Code128 = (function () {
     var q4 = []; if (state.mode === 'viewer' || state.mode === 'pc') q4.push('mode=' + state.mode); if (TABS.length) { if (state.mode === 'admin') q4.push('mode=admin'); q4.push('tabs=' + TABS.join(',')); }
     location.href = 'page4.html' + (q4.length ? '?' + q4.join('&') : '');
   }
+  function openPage5() {   // Page 5 = SPK
+    if (IN_GAS) {
+      gs('getPageUrl', 5, state.mode, '', TABS.join(',')).then(function (u) {
+        if (u) window.open(u, '_top'); else toast('Alamat SPK tidak ditemukan. Buka aplikasi lewat alamat aslinya.', 'warn', 6000);
+      }).catch(function (e) { toast('SPK gagal dibuka. ' + errMsg(e), 'err', 6000); });
+      return;
+    }
+    location.href = 'page5.html';
+  }
   $('#btnPage4').addEventListener('click', openPage4);
+  $('#btnPage5').addEventListener('click', openPage5);
   $('#sfGoSoft').addEventListener('click', function () { openPage2('soft'); });
   $('#btnMissPack').addEventListener('click', function () { openPage2('pack'); });
 
