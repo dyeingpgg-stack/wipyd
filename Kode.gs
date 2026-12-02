@@ -721,7 +721,9 @@ function buildList_(key) {
     let cmap = {}, pmap = {};
     try { cmap = clpDateMap_(); } catch (eC) { cmap = {}; }
     try { pmap = getPackMap_(false).map || {}; } catch (eP) { pmap = {}; }
-    rows.forEach(function (r) { const k = normKikc_(r[0]); r.push(cmap[k] || '', pmap[k] || ''); });
+    const cmapC = Object.create(null);   // cadangan: KIKC dicocokkan tanpa spasi/tanda baca (ZZN-26J215 = ZZN26J215)
+    Object.keys(cmap).forEach(function (x) { const c = compactKikc_(x); if (c && !cmapC[c]) cmapC[c] = cmap[x]; });
+    rows.forEach(function (r) { const k = normKikc_(r[0]); r.push(cmap[k] || cmapC[compactKikc_(k)] || '', pmap[k] || ''); });
     return listResult_(['KIKC', 'TANGGAL', 'NO BENANG', 'WARNA', 'MESIN', 'KG', 'CONE', 'KETERANGAN', 'TGL CELUP', 'TGL PACK'], rows);
   }
   if (key === 'plan') {
@@ -3703,4 +3705,51 @@ function kalkLot(kikc, bon, rec) {
     } catch (eW) { /* berat diisi manual */ }
     return out;
   } catch (e) { return { error: e.message }; }
+}
+
+
+// ===== Diagnosa sumber tab Celup (KIKCDB > Sheet1) =====
+// Jalankan MANUAL dari editor Apps Script: pilih diagnosaCelup lalu Run, buka Execution log.
+// Tab Celup, kolom TGL CELUP di tab GRM, dan tab Delivery SEMUANYA membaca spreadsheet KIKCDB (CLP_SRC_SS_ID) Sheet1 lewat CLP_SRC_PICK.
+// Fungsi ini mencetak: judul kolom B..CD, isi 3 baris terakhir untuk kolom yang dipakai sekarang, dan tebakan kolom menurut ISI data
+// (pola KIKC, tanggal, mesin, angka) supaya CLP_SRC_PICK bisa dicocokkan.
+function diagnosaCelup() {
+  const sh = findSheet_(SpreadsheetApp.openById(CLP_SRC_SS_ID), CLP_SRC_SHEET);
+  if (!sh) throw new Error('Sheet "' + CLP_SRC_SHEET + '" tidak ditemukan di KIKCDB.');
+  const last = sh.getLastRow(), w = CLP_SRC_WIDTH, c0 = CLP_SRC_FIRST_COL;
+  const letter = function (n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const out = ['Sheet ' + CLP_SRC_SHEET + ': ' + last + ' baris, dibaca kolom ' + letter(c0) + '..' + letter(c0 + w - 1)];
+  const head = sh.getRange(1, c0, 1, w).getDisplayValues()[0];
+  out.push('--- Judul kolom (nomor dalam blok = B:1) ---');
+  head.forEach(function (h, i) { if (str_(h).trim()) out.push((i + 1) + ' = ' + letter(c0 + i) + ': ' + str_(h).trim()); });
+  const n = Math.min(300, Math.max(last - 1, 0));
+  if (!n) return out.join('\n');
+  const v = sh.getRange(last - n + 1, c0, n, w).getDisplayValues();
+  out.push('--- Dipakai sekarang (CLP_SRC_PICK), 3 baris terakhir ---');
+  CLP_SRC_PICK.forEach(function (p, j) {
+    const name = j < CLP_SRC_HEADS.length ? CLP_SRC_HEADS[j] : 'KOLOM ' + (j + 1);
+    out.push(name + ' <- ' + p + ' (' + letter(c0 + p - 1) + ', judul "' + str_(head[p - 1]).trim() + '"): ' + v.slice(-3).map(function (r) { return '[' + str_(r[p - 1]).trim() + ']'; }).join(' '));
+  });
+  const tests = {
+    KIKC: function (x) { return /^[A-Z]{2,4}-?\d{2}[A-Z]-?\d{3,4}$/i.test(x); },
+    TANGGAL: function (x) { return /^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/.test(x) || /^\d{4}-\d{2}-\d{2}/.test(x); },
+    MESIN: function (x) { return /^[A-Z]{1,2}\d{1,3}$/i.test(x); },
+    'NO BENANG': function (x) { return /(Ne|TR|TM|CVC|CD|CM|OE)\b/i.test(x) && /\d/.test(x); },
+    KG: function (x) { return /^\d+([.,]\d+)?$/.test(x) && parseFloat(x.replace(',', '.')) > 0 && parseFloat(x.replace(',', '.')) < 1500; },
+    SHIFT: function (x) { return /^(P|S|M|N|Shift\s*\d)$/i.test(x); }
+  };
+  out.push('--- Tebakan kolom menurut ISI (300 baris terakhir; kolom dengan kecocokan tertinggi) ---');
+  Object.keys(tests).forEach(function (f) {
+    const sc = [];
+    for (let j = 0; j < w; j++) {
+      let ok = 0, tot = 0;
+      for (let i = 0; i < n; i++) { const x = str_(v[i][j]).trim(); if (!x) continue; tot++; if (tests[f](x)) ok++; }
+      if (tot >= 5 && ok / tot >= 0.5) sc.push({ j: j, p: ok / tot, tot: tot });
+    }
+    sc.sort(function (a, b) { return b.p - a.p || b.tot - a.tot; });
+    out.push(f + ': ' + (sc.slice(0, 4).map(function (s) { return (s.j + 1) + ' (' + letter(c0 + s.j) + ' "' + str_(head[s.j]).trim() + '" ' + Math.round(s.p * 100) + '%)'; }).join(', ') || 'tidak ada yang cocok'));
+  });
+  const txt = out.join('\n');
+  try { Logger.log(txt); } catch (e) { /* abaikan */ }
+  return txt;
 }
