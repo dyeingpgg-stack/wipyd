@@ -1474,14 +1474,13 @@
     var ori = function (i) { return i < ins ? i : (i >= ins + 3 ? i - 3 : -1); };   // indeks kolom asli sheet (-1 = kolom tambahan)
     var isTot = function (r) { return nq(r[0]) === nq(d.headers[0]) || /^total\b/i.test(String(r[0]).trim()); };   // baris total sheet (judul kolom A yang sama)
     // potong KG dan BOOKING dengan realisasi; AFS = KG - BOOKING dihitung ulang; SISA STOK ikut selisih AFS
-    var applyCut = function (r2, cut) {
-      var cc = {}; if (!(cut > 0)) return cc;
+    var applyCut = function (r2, cut, rem) {
+      var cc = {}; rem = rem > 0 ? rem : 0; if (!(cut > 0) && !(rem > 0)) return cc;
       var kg = iKg0 >= 0 ? krNum(r2[iKg0]) : NaN, bk = iB0 >= 0 ? krNum(r2[iB0]) : NaN, afs = iAfs0 >= 0 ? krNum(r2[iAfs0]) : NaN, sisa = iSisa0 >= 0 ? krNum(r2[iSisa0]) : NaN;
-      if (!isNaN(kg)) { r2[iKg0] = krFmt(kg - cut); cc[iKg0] = 1; }
-      var nb = bk;
-      if (!isNaN(bk)) { nb = Math.max(0, bk - cut); r2[iB0] = krFmt(nb); cc[iB0] = 1; }
+      if (cut > 0 && !isNaN(kg)) { r2[iKg0] = krFmt(kg - cut); cc[iKg0] = 1; }   // KG tampil = KG - realisasi
+      if (!isNaN(bk)) { r2[iB0] = krFmt(Math.max(0, bk - rem - cut)); cc[iB0] = 1; }   // BOOKING tampil = BOOKING - rencana - realisasi (Rencana & Realisasi bagian dari Booking)
       if (!isNaN(kg) && !isNaN(bk) && !isNaN(afs)) {
-        var na = (kg - cut) - nb; r2[iAfs0] = krFmt(na);
+        var na = kg - bk - cut; r2[iAfs0] = krFmt(na);   // AFS = KG - BOOKING (utuh) - realisasi
         if (Math.abs(na - afs) > 0.004) { cc[iAfs0] = 1; if (!isNaN(sisa)) { r2[iSisa0] = krFmt(sisa + (na - afs)); cc[iSisa0] = 1; } }
       }
       return cc;
@@ -1492,7 +1491,7 @@
     var srcRows = items.map(function (it) {
       var r = it.r, nm0 = key(r[0]), cut = dep ? (dep.cut[nm0] || 0) / 1000 : 0, rem = dep ? (dep.rem[nm0] || 0) / 1000 : 0, ev = erpOf(nm0), r2 = r.slice();
       var b0 = iB0 >= 0 ? krNum(r[iB0]) : NaN; if (!isNaN(b0)) bkSheet += b0;
-      var cc = applyCut(r2, cut);
+      var cc = applyCut(r2, cut, rem);
       sumCut += cut; sumRem += rem; if (ev !== null) { sumErp += ev; nErp++; }
       r2.splice(ins, 0, erpOk ? (ev === null ? '' : krFmt(ev)) : (ERPST.err ? '' : '…'), dep ? (rem > 0 ? krFmt(rem) : '') : '…', dep ? (cut > 0 ? krFmt(cut) : '') : '…');
       r2.cut = cut; r2.cc = cc;
@@ -1500,7 +1499,7 @@
     });
     var totR2 = null;
     if (totRow) {   // baris total: KG/BOOKING dipotong total realisasi; BOOKING ERP, RENCANA dan REALISASI = jumlah semua item
-      var tr = totRow.r.slice(), tcc = applyCut(tr, sumCut);
+      var tr = totRow.r.slice(), tcc = applyCut(tr, sumCut, sumRem);
       tr.splice(ins, 0, erpOk ? (nErp ? krFmt(sumErp) : '') : (ERPST.err ? '' : '…'), dep ? (sumRem > 0 ? krFmt(sumRem) : '') : '…', dep ? (sumCut > 0 ? krFmt(sumCut) : '') : '…');
       tr.cut = sumCut; tr.cc = tcc; totR2 = tr;
     }
