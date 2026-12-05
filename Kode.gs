@@ -173,6 +173,11 @@ const API_FUNCS = {
   spkUsers: function () { return spkUsers(); },
   spkLogout: function (a) { return spkLogout(a[0]); },
   spkEmploye: function (a) { return spkEmploye(a[0]); },
+  spkNilaiKaryawan: function (a) { return spkNilaiKaryawan(a[0]); },
+  spkEmpAdd: function (a) { return spkEmpAdd(a[0], a[1]); },
+  spkEmpUpd: function (a) { return spkEmpUpd(a[0], a[1], a[2], a[3]); },
+  spkEmpTog: function (a) { return spkEmpTog(a[0], a[1], a[2], a[3], a[4]); },
+  spkEmpDel: function (a) { return spkEmpDel(a[0], a[1], a[2]); },
   getPageUrl: function (a) { return getPageUrl(a[0], a[1], a[2], a[3]); },
   planHilangTindak: function (a) { return planHilangTindak(a[0], a[1], a[2]); },
   hapusPlanLot: function (a) { return hapusPlanLot(a[0], a[1], a[2]); },
@@ -3823,22 +3828,122 @@ function spkCek_(token) {
 }
 function spkLogout(token) { try { CacheService.getScriptCache().remove('spk_' + str_(token)); } catch (e) { /* abaikan */ } return true; }
 
-function spkEmploye(token) {
-  const ses = spkCek_(token);
-  if (!ses.key) throw new Error('Role akun ini kosong di sheet "User". Hubungi admin.');
+function spkTruthy_(v) { return v === true || /^(true|1|ya|y|x|v|yes|✓|✔|☑)$/i.test(str_(v).trim()); }
+function spkEmpSheet_() {
   const sh = spkSheet_('Employe'), v = sh.getDataRange().getDisplayValues();
-  if (!v.length) return { headers: [], rows: [], role: ses.role };
+  if (!v.length) return { sh: sh, v: v, n: 0, hn: [], headers: [] };
   let n = v[0].length;   // buang kolom kosong di kanan
   while (n > 0 && !str_(v[0][n - 1]).trim()) n--;
   const hn = v[0].slice(0, n).map(spkNorm_);
-  const headers = v[0].slice(0, n).map(function (x) { return str_(x).trim(); });
-  let rows = v.slice(1).map(function (r) { return r.slice(0, n); }).filter(function (r) { return r.some(function (c) { return str_(c).trim(); }); });
-  if (!ses.admin) {   // bukan admin: hanya karyawan dengan Role yang sama dengan akun
-    const iR = hn.findIndex(function (x) { return /^(role|roles)$/.test(x); });
-    if (iR < 0) throw new Error('Kolom Role tidak ditemukan di sheet Employe, jadi data tidak bisa dibatasi per role.');
-    rows = rows.filter(function (r) { return spkKey_(r[iR]) === ses.key; });
+  return { sh: sh, v: v, n: n, hn: hn, headers: v[0].slice(0, n).map(function (x) { return str_(x).trim(); }),
+    iA: hn.findIndex(function (x) { return x === 'aktif'; }), iN: hn.findIndex(function (x) { return x === 'non aktif' || x === 'nonaktif'; }),
+    iR: hn.findIndex(function (x) { return /^(role|roles)$/.test(x); }), iNo: hn.indexOf('no'), iId: hn.indexOf('id unik'), iReg: hn.indexOf('no.reg') };
+}
+// Daftar karyawan menurut role akun. Non-admin: hanya role sendiri dan TANPA karyawan Non Aktif. Admin: semua (dengan tanda Non Aktif).
+function spkEmpRows_(ses, E, hanyaAktif) {
+  const out = [];
+  if (!ses.admin && E.iR < 0) throw new Error('Kolom Role tidak ditemukan di sheet Employe, jadi data tidak bisa dibatasi per role.');
+  for (let r = 1; r < E.v.length; r++) {
+    const row = E.v[r].slice(0, E.n);
+    if (!row.some(function (c) { return str_(c).trim(); })) continue;
+    const non = E.iN >= 0 && spkTruthy_(row[E.iN]);
+    if (!ses.admin && (non || spkKey_(row[E.iR]) !== ses.key)) continue;
+    if (hanyaAktif && non) continue;
+    out.push({ r: r + 1, row: row });
   }
-  return { headers: headers, rows: rows, role: ses.role };
+  return out;
+}
+function spkEmploye(token) {
+  const ses = spkCek_(token);
+  if (!ses.key) throw new Error('Role akun ini kosong di sheet "User". Hubungi admin.');
+  const E = spkEmpSheet_();
+  if (!E.n) return { headers: [], rows: [], nums: [], role: ses.role, admin: !!ses.admin };
+  const list = spkEmpRows_(ses, E, false);
+  return { headers: E.headers, rows: list.map(function (x) { return x.row; }), nums: list.map(function (x) { return x.r; }), role: ses.role, admin: !!ses.admin };
+}
+// Karyawan yang boleh DINILAI (dipakai form Input Nilai): hanya yang Aktif (bukan Non Aktif), sesuai role akun, termasuk untuk admin.
+function spkNilaiKaryawan(token) {
+  const ses = spkCek_(token), E = spkEmpSheet_();
+  if (!E.n) return { headers: [], rows: [] };
+  const list = spkEmpRows_(ses, E, true);
+  return { headers: E.headers, rows: list.map(function (x) { return x.row; }) };
+}
+function spkAdminCek_(token) {
+  const ses = spkCek_(token);
+  if (!ses.admin) throw new Error('Hanya admin yang boleh mengubah data karyawan.');
+  return ses;
+}
+function spkEmpCek_(E, rowNo, idKey) {   // baris harus masih sama dengan yang dilihat pengguna
+  rowNo = Number(rowNo);
+  const ic = E.iId >= 0 ? E.iId : E.iReg;
+  if (!(rowNo >= 2) || rowNo > E.v.length || (ic >= 0 && spkNorm_(E.v[rowNo - 1][ic]) !== spkNorm_(idKey))) throw new Error('Data karyawan sudah berubah. Muat ulang lalu coba lagi.');
+  return rowNo;
+}
+function spkEmpApply_(E, rowNo, obj) {   // tulis hanya kolom yang dikirim (NO dan ID UNIK otomatis, tidak ditimpa)
+  const sh = E.sh;
+  Object.keys(obj || {}).forEach(function (h) {
+    const i = E.hn.indexOf(spkNorm_(h));
+    if (i < 0 || i === E.iNo || i === E.iId) return;
+    let val = obj[h];
+    if (i === E.iA || i === E.iN) val = (val === true || val === 'true') ? true : '';
+    sh.getRange(rowNo, i + 1).setValue(val);
+  });
+  if (E.iA >= 0 && E.iN >= 0 && obj) {   // Aktif dan Non Aktif saling meniadakan: Non Aktif dicentang = Aktif dikosongkan
+    const key = function (h) { return spkNorm_(h); }, ks = Object.keys(obj);
+    const kN = ks.filter(function (h) { return key(h) === 'non aktif' || key(h) === 'nonaktif'; })[0];
+    if (kN !== undefined && (obj[kN] === true || obj[kN] === 'true')) sh.getRange(rowNo, E.iA + 1).setValue('');
+  }
+}
+function spkEmpAdd(token, obj) {
+  spkAdminCek_(token);
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const E = spkEmpSheet_();
+    if (!E.n) throw new Error('Sheet Employe belum punya judul kolom.');
+    obj = obj || {};
+    const nm = Object.keys(obj).filter(function (h) { return spkNorm_(h) === 'nama'; })[0];
+    if (!nm || !spkNorm_(obj[nm])) throw new Error('Nama karyawan wajib diisi.');
+    const last = E.v.length, dst = last + 1;
+    if (last >= 2) { E.sh.getRange(last, 1, 1, E.n).copyTo(E.sh.getRange(dst, 1, 1, E.n)); E.sh.getRange(dst, 1, 1, E.n).clearContent(); }   // salin format dan kotak centang baris terakhir
+    if (E.iNo >= 0) { let mx = 0; for (let r = 1; r < E.v.length; r++) mx = Math.max(mx, parseInt(E.v[r][E.iNo], 10) || 0); E.sh.getRange(dst, E.iNo + 1).setValue(mx + 1); }
+    if (E.iId >= 0) { let mx = 0, pre = 'EMP'; for (let r = 1; r < E.v.length; r++) { const m = str_(E.v[r][E.iId]).match(/^(\D*)(\d+)$/); if (m) { mx = Math.max(mx, parseInt(m[2], 10)); pre = m[1] || pre; } } E.sh.getRange(dst, E.iId + 1).setValue(pre + ('0000' + (mx + 1)).slice(-4)); }
+    if (E.iA >= 0 && E.iN >= 0 && !Object.keys(obj).some(function (h) { return spkNorm_(h) === 'aktif' || spkNorm_(h) === 'non aktif'; })) obj['Aktif'] = true;
+    spkEmpApply_(E, dst, obj);
+    SpreadsheetApp.flush();
+    return { ok: true, row: dst };
+  } finally { lock.releaseLock(); }
+}
+function spkEmpUpd(token, rowNo, idKey, obj) {
+  spkAdminCek_(token);
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const E = spkEmpSheet_(); rowNo = spkEmpCek_(E, rowNo, idKey);
+    spkEmpApply_(E, rowNo, obj); SpreadsheetApp.flush();
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+// Ceklis cepat dari tabel: which = 'aktif' | 'nonaktif'
+function spkEmpTog(token, rowNo, idKey, which, checked) {
+  spkAdminCek_(token);
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const E = spkEmpSheet_(); rowNo = spkEmpCek_(E, rowNo, idKey);
+    if (E.iA < 0 || E.iN < 0) throw new Error('Kolom Aktif / Non Aktif tidak ditemukan di sheet Employe.');
+    const on = (checked === true || checked === 'true');
+    if (which === 'nonaktif') { E.sh.getRange(rowNo, E.iN + 1).setValue(on ? true : ''); E.sh.getRange(rowNo, E.iA + 1).setValue(on ? '' : true); }
+    else { E.sh.getRange(rowNo, E.iA + 1).setValue(on ? true : ''); E.sh.getRange(rowNo, E.iN + 1).setValue(on ? '' : true); }   // salah satu selalu menyala
+    SpreadsheetApp.flush();
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function spkEmpDel(token, rowNo, idKey) {
+  spkAdminCek_(token);
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const E = spkEmpSheet_(); rowNo = spkEmpCek_(E, rowNo, idKey);
+    E.sh.deleteRow(rowNo); SpreadsheetApp.flush();
+    return { ok: true };
+  } finally { lock.releaseLock(); }
 }
 
 // Diagnosa SPK: jalankan dari editor Apps Script (pilih diagnosaSpk > Run), lalu buka Execution log dan kirim hasilnya.

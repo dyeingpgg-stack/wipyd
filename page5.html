@@ -813,6 +813,23 @@
   .spk-sel select option{background:var(--surface,#0b1020);color:var(--text)}
   .spk-sel label{top:7px !important;font-size:11px !important;color:var(--cyan) !important}
   .spk-sel>svg{top:16px}
+  .spk-modal{position:fixed;inset:0;z-index:50;background:rgba(2,6,16,.65);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px)}
+  .spk-modal[hidden]{display:none}
+  .spk-mbox{width:100%;max-width:460px;max-height:92vh;overflow:auto;border:1px solid var(--edge-strong);border-radius:18px;background:var(--surface,#0b1020);padding:18px;color:var(--text)}
+  .spk-mbox h2{margin:0 0 6px;font:700 18px var(--display)}
+  .spk-mbox label{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px}
+  .spk-mbox input[type=text],.spk-mbox select{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--edge);background:rgba(var(--w-rgb),.06);color:var(--text);font:500 15px var(--body,inherit)}
+  .spk-mbox input:disabled{opacity:.6}
+  .spk-mbox .ck{display:flex;gap:18px;margin-top:12px}.spk-mbox .ck label{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:var(--text)}
+  .spk-mact{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;position:sticky;bottom:-18px;padding:12px 0 2px;background:var(--surface,#0b1020)}
+  .emp-off td{opacity:.5}.emp-off td.ck,.emp-off td.act{opacity:1}
+  #empB td.ck,#empH th.ck{text-align:center;width:1%}
+  #empB input[type=checkbox],.spk-mbox input[type=checkbox]{width:18px;height:18px;accent-color:#22c55e;cursor:pointer}
+  #empB input[type=checkbox]:disabled{cursor:default}
+  #empB td.act{white-space:nowrap;width:1%}
+  .eb{appearance:none;border:1px solid var(--edge);background:transparent;color:var(--dim);border-radius:8px;min-height:30px;padding:0 10px;font:600 12px var(--display);cursor:pointer;margin-right:6px}
+  .eb:hover{color:var(--cyan);border-color:rgba(var(--c-rgb),.5)}.eb.del:hover{color:#ff6b8b;border-color:#ff6b8b}
+  .emp-badge{display:inline-block;font-size:11px;color:#ff9db1;border:1px solid rgba(255,107,139,.4);border-radius:8px;padding:1px 6px;margin-left:8px}
 </style>
 </head>
 <body>
@@ -859,7 +876,7 @@
         <h2>Login</h2>
         <form id="spkForm" autocomplete="off" novalidate>
           <div class="spk-fld spk-sel">
-            <select id="spkUser" aria-label="User"><option value="">Memuat daftar user...</option></select>
+            <select id="spkUser" aria-label="User" autocomplete="off"><option value="">Memuat daftar user...</option></select>
             <label for="spkUser">User</label>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </div>
@@ -873,7 +890,7 @@
       </div>
     </div></section>
     <section class="view list" id="viewIn" aria-label="Input Nilai"><div class="spk">
-      <div class="spk-empty">Input Nilai: form masih kosong. Isinya akan ditambahkan setelah spreadsheet siap.</div>
+      <div class="spk-empty">Input Nilai: form masih kosong. Isinya akan ditambahkan setelah spreadsheet siap.<br><span id="inEmp"></span></div>
     </div></section>
     <section class="view list" id="viewHr" aria-label="HRMS"><div class="spk">
       <div class="spk-sub" role="tablist" aria-label="Sub tab HRMS">
@@ -882,7 +899,7 @@
         <button type="button" data-hr="abs" role="tab" aria-selected="false">Absensi</button>
       </div>
       <div id="hrEmp" data-hrp="emp">
-        <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="empQ" data-draft="empQ" placeholder="Cari karyawan..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="empN"></span><button type="button" class="btn ghost" id="empRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
+        <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="empQ" data-draft="empQ" placeholder="Cari karyawan..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="empN"></span><button type="button" class="btn" id="empAdd" hidden style="flex:none;width:auto;min-height:44px;font-size:14px">+ Tambah</button><button type="button" class="btn ghost" id="empRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
         <div class="spk-empty" id="empSt">Memuat data...</div>
         <div class="table-wrap hidden" id="empW" style="max-height:62vh"><table><thead><tr id="empH"></tr></thead><tbody id="empB"></tbody></table></div>
       </div>
@@ -897,6 +914,12 @@
     <button type="button" class="tab tab-out" id="spkOut" data-auth="1" hidden><svg viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4M20 12H10"/></svg>Keluar</button>
   </nav>
 
+  <div class="spk-modal" id="empM" hidden><div class="spk-mbox" role="dialog" aria-modal="true" aria-labelledby="empMT">
+    <h2 id="empMT">Karyawan</h2>
+    <form id="empF" autocomplete="off" novalidate><div id="empFF"></div>
+      <div class="spk-mact"><button type="button" class="btn ghost" id="empMX">Batal</button><button type="submit" class="btn" id="empMS">Simpan</button></div>
+    </form>
+  </div></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
@@ -1049,7 +1072,12 @@
     $$('main .view').forEach(function (x) { x.classList.toggle('active', x.id === (v === 'hr' ? 'viewHr' : v === 'in' ? 'viewIn' : 'viewLogin')); });
     $$('.tabbar .tab[data-view]').forEach(function (t) { var on = t.getAttribute('data-view') === v; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
   }
-  $$('.tabbar .tab[data-view]').forEach(function (t) { t.addEventListener('click', function () { spkShowView(t.getAttribute('data-view')); if (t.getAttribute('data-view') === 'hr') empLoad(false); }); });
+  $$('.tabbar .tab[data-view]').forEach(function (t) { t.addEventListener('click', function () { spkShowView(t.getAttribute('data-view')); if (t.getAttribute('data-view') === 'hr') empLoad(false); if (t.getAttribute('data-view') === 'in') inLoad(); }); });
+  function inLoad() {   // hanya karyawan Aktif (bukan Non Aktif) sesuai role yang bisa dinilai
+    if (!SPK.token) return;
+    gs('spkNilaiKaryawan', SPK.token).then(function (r) { $('#inEmp').textContent = (r.rows || []).length + ' karyawan aktif bisa dinilai.'; })
+      .catch(function (e) { if (!spkExpired(e)) $('#inEmp').textContent = errMsg(e); });
+  }
   function hrShow(k) {
     $$('.spk-sub button').forEach(function (b) { var on = b.getAttribute('data-hr') === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     $$('[data-hrp]').forEach(function (p) { p.hidden = p.getAttribute('data-hrp') !== k; });
@@ -1071,8 +1099,7 @@
     if (!u || !p) { shake(); $(!u ? '#spkUser' : '#spkPass').focus(); toast('User dan password wajib diisi.', 'warn'); return; }
     var go = $('#spkGo'); go.classList.add('load'); go.disabled = true;
     gs('spkLogin', u, p).then(function (r) {
-      lsSet('wipyd_spk_lastuser', u);
-      $('#spkPass').value = ''; spkSession(r.name, r.token, r.role); spkDraftLoad(); spkShowView('in');
+      $('#spkPass').value = ''; spkSession(r.name, r.token, r.role); spkDraftLoad(); spkShowView('in'); inLoad();
     }).catch(function (er) { shake(); toast(errMsg(er), 'err', 5000); $('#spkPass').select(); })
       .then(function () { go.classList.remove('load'); go.disabled = false; });
   });
@@ -1086,7 +1113,7 @@
     var x = e.clientX / window.innerWidth - .5, y = e.clientY / window.innerHeight - .5;
     t.style.setProperty('--rx', (x * 14).toFixed(1) + 'deg'); t.style.setProperty('--ry', (-y * 14).toFixed(1) + 'deg');
   });
-  $('#spkOut').addEventListener('click', function () { var t = SPK.token; spkSession(''); $('#spkUser').value = ''; if (t) gs('spkLogout', t).catch(function () { /* abaikan */ }); });
+  $('#spkOut').addEventListener('click', function () { var t = SPK.token; spkSession(''); $('#spkUser').value = ''; $('#spkPass').value = ''; if (t) gs('spkLogout', t).catch(function () { /* abaikan */ }); });
   /* Muat ulang halaman (Ctrl+R, F5, tombol muat ulang) = otomatis keluar. Isian yang belum selesai tetap tersimpan (draf) dan kembali setelah login. */
   try { var st0 = sessionStorage.getItem('wipyd_spk_tok'); if (st0) gs('spkLogout', st0).catch(function () { /* abaikan */ }); sessionStorage.removeItem('wipyd_spk_tok'); sessionStorage.removeItem('wipyd_spk_user'); } catch (e) { /* abaikan */ }
   var DKEY = 'wipyd_spk_draft';
@@ -1115,29 +1142,102 @@
     gs('spkUsers').then(function (list) {
       list = list || [];
       sel.innerHTML = '<option value="">Pilih user</option>' + list.map(function (u) { return '<option value="' + esc(u) + '">' + esc(u) + '</option>'; }).join('');
-      var last = lsGet('wipyd_spk_lastuser'); if (last && list.indexOf(last) >= 0) sel.value = last;
     }).catch(function (e) { sel.innerHTML = '<option value="">Gagal memuat user. Ketuk untuk coba lagi</option>'; toast('Daftar user gagal dimuat. ' + errMsg(e), 'err', 6000); });
   }
   $('#spkUser').addEventListener('mousedown', function () { if (!this.options.length || /Gagal/.test(this.options[0].text)) usersLoad(); });
   usersLoad();
 
   /* ---------- HRMS > Employe (sheet "Employe") ---------- */
-  var EMP = { loaded: false, busy: false, h: [], rows: [] };
+  var EMP = { loaded: false, busy: false, h: [], rows: [], nums: [], admin: false };
+  var TRU = /^(true|1|ya|y|x|v|yes|✓|✔|☑)$/i;
+  function eIdx(re) { for (var i = 0; i < EMP.h.length; i++) if (re.test(String(EMP.h[i]).trim().toLowerCase())) return i; return -1; }
+  function eCols() { return { a: eIdx(/^aktif$/), n: eIdx(/^non ?aktif$/), no: eIdx(/^no$/), id: eIdx(/^id unik$/), reg: eIdx(/^no\.reg$/), role: eIdx(/^roles?$/) }; }
+  function eKey(i) { var c = eCols(), k = c.id >= 0 ? c.id : c.reg; return k >= 0 ? EMP.rows[i][k] : ''; }
   function empDraw() {
-    var q = nq($('#empQ').value.trim()), rows = q ? EMP.rows.filter(function (r) { return nq(r.join(' ')).indexOf(q) >= 0; }) : EMP.rows;
-    $('#empN').textContent = rows.length + ' dari ' + EMP.rows.length + ' karyawan';
-    $('#empH').innerHTML = EMP.h.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('');
-    $('#empB').innerHTML = rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('');
-    $('#empW').classList.toggle('hidden', !rows.length);
-    $('#empSt').hidden = !!rows.length; $('#empSt').textContent = EMP.rows.length ? 'Tidak ada karyawan yang cocok.' : 'Sheet Employe masih kosong.';
+    var c = eCols(), q = nq($('#empQ').value.trim()), ad = EMP.admin, list = [];
+    EMP.rows.forEach(function (r, i) { if (!q || nq(r.join(' ')).indexOf(q) >= 0) list.push(i); });
+    var nOff = c.n >= 0 ? EMP.rows.filter(function (r) { return TRU.test(String(r[c.n]).trim()); }).length : 0;
+    $('#empN').textContent = list.length + ' dari ' + EMP.rows.length + ' karyawan' + (ad && nOff ? ' (' + nOff + ' non aktif)' : '');
+    $('#empAdd').hidden = !ad;
+    $('#empH').innerHTML = EMP.h.map(function (h, i) { return '<th' + (i === c.a || i === c.n ? ' class="ck"' : '') + '>' + esc(h) + '</th>'; }).join('') + (ad ? '<th class="act"></th>' : '');
+    $('#empB').innerHTML = list.map(function (i) {
+      var r = EMP.rows[i], off = c.n >= 0 && TRU.test(String(r[c.n]).trim());
+      return '<tr' + (off ? ' class="emp-off"' : '') + '>' + r.map(function (v, j) {
+        if (j === c.a || j === c.n) { var on = TRU.test(String(v).trim()); return '<td class="ck"><input type="checkbox" data-i="' + i + '" data-w="' + (j === c.a ? 'aktif' : 'nonaktif') + '"' + (on ? ' checked' : '') + (ad ? '' : ' disabled') + ' aria-label="' + esc(EMP.h[j]) + '"></td>'; }
+        return '<td>' + esc(v) + '</td>';
+      }).join('') + (ad ? '<td class="act"><button type="button" class="eb" data-ed="' + i + '">Edit</button><button type="button" class="eb del" data-dl="' + i + '">Hapus</button></td>' : '') + '</tr>';
+    }).join('');
+    $('#empW').classList.toggle('hidden', !list.length);
+    $('#empSt').hidden = !!list.length; $('#empSt').textContent = EMP.rows.length ? 'Tidak ada karyawan yang cocok.' : 'Sheet Employe masih kosong.';
   }
   function empLoad(force) {
-    if (!SPK.token || EMP.busy || (EMP.loaded && !force)) return;
+    if (!SPK.token || EMP.busy || (EMP.loaded && !force)) return Promise.resolve();
     EMP.busy = true; $('#empSt').hidden = false; $('#empSt').textContent = 'Memuat data...'; $('#empW').classList.add('hidden');
-    gs('spkEmploye', SPK.token).then(function (r) { EMP.h = r.headers || []; EMP.rows = r.rows || []; EMP.loaded = true; empDraw(); })
+    return gs('spkEmploye', SPK.token).then(function (r) { EMP.h = r.headers || []; EMP.rows = r.rows || []; EMP.nums = r.nums || []; EMP.admin = !!r.admin; EMP.loaded = true; empDraw(); })
       .catch(function (e) { if (!spkExpired(e)) { $('#empSt').hidden = false; $('#empSt').textContent = 'Gagal memuat: ' + errMsg(e); } })
       .then(function () { EMP.busy = false; });
   }
+  /* Ceklis Aktif / Non Aktif (admin): salah satu selalu menyala */
+  $('#empB').addEventListener('change', function (e) {
+    var t = e.target; if (!t.matches || !t.matches('input[data-w]')) return;
+    var i = +t.getAttribute('data-i'), w = t.getAttribute('data-w'), on = t.checked, c = eCols(), r = EMP.rows[i], old = r.slice();
+    t.disabled = true;
+    gs('spkEmpTog', SPK.token, EMP.nums[i], eKey(i), w, on).then(function () {
+      var nonAktif = w === 'nonaktif' ? on : !on;
+      if (c.n >= 0) r[c.n] = nonAktif ? 'TRUE' : ''; if (c.a >= 0) r[c.a] = nonAktif ? '' : 'TRUE';
+      toast(nonAktif ? 'Karyawan ditandai Non Aktif.' : 'Karyawan ditandai Aktif.', 'ok', 2500);
+    }).catch(function (er) { EMP.rows[i] = old; if (!spkExpired(er)) toast(errMsg(er), 'err', 6000); }).then(function () { empDraw(); });
+  });
+  /* Tambah / Edit / Hapus (admin) */
+  var EF = { mode: '', i: -1 };
+  function empForm(mode, i) {
+    var c = eCols(), r = mode === 'edit' ? EMP.rows[i] : [], roles = {};
+    EF.mode = mode; EF.i = i;
+    EMP.rows.forEach(function (x) { if (c.role >= 0 && x[c.role]) roles[x[c.role]] = 1; });
+    var h = '';
+    EMP.h.forEach(function (name, j) {
+      if (j === c.a || j === c.n) return;
+      var v = r[j] === undefined ? '' : r[j], auto = j === c.no || j === c.id;
+      if (auto && mode === 'add') { h += '<label>' + esc(name) + '</label><input type="text" value="Otomatis" disabled>'; return; }
+      if (auto) { h += '<label>' + esc(name) + '</label><input type="text" value="' + esc(v) + '" disabled>'; return; }
+      if (j === c.role) { var o = Object.keys(roles); if (v && o.indexOf(v) < 0) o.push(v); h += '<label>' + esc(name) + '</label><select data-f="' + j + '"><option value="">Pilih ' + esc(name) + '</option>' + o.map(function (x) { return '<option' + (x === v ? ' selected' : '') + ' value="' + esc(x) + '">' + esc(x) + '</option>'; }).join('') + '</select>'; return; }
+      h += '<label>' + esc(name) + (/^nama$/i.test(name) ? ' *' : '') + '</label><input type="text" data-f="' + j + '" value="' + esc(v) + '" spellcheck="false">';
+    });
+    if (c.a >= 0 && c.n >= 0) { var non = mode === 'edit' && TRU.test(String(r[c.n]).trim()); h += '<div class="ck"><label><input type="checkbox" id="efA"' + (non ? '' : ' checked') + '> Aktif</label><label><input type="checkbox" id="efN"' + (non ? ' checked' : '') + '> Non Aktif</label></div>'; }
+    $('#empFF').innerHTML = h; $('#empMT').textContent = mode === 'edit' ? 'Edit karyawan' : 'Tambah karyawan'; $('#empM').hidden = false;
+    var f = $('#empFF input[data-f]'); if (f) f.focus();
+  }
+  function empFormClose() { $('#empM').hidden = true; }
+  $('#empFF').addEventListener('change', function (e) {
+    if (e.target.id === 'efA' && e.target.checked) $('#efN').checked = false;
+    if (e.target.id === 'efN' && e.target.checked) $('#efA').checked = false;
+    if ((e.target.id === 'efA' || e.target.id === 'efN') && !$('#efA').checked && !$('#efN').checked) (e.target.id === 'efA' ? $('#efN') : $('#efA')).checked = true;
+  });
+  $('#empAdd').addEventListener('click', function () { empForm('add', -1); });
+  $('#empMX').addEventListener('click', empFormClose);
+  $('#empM').addEventListener('mousedown', function (e) { if (e.target === this) empFormClose(); });
+  $('#empB').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
+    if (b.hasAttribute('data-ed')) empForm('edit', +b.getAttribute('data-ed'));
+    else if (b.hasAttribute('data-dl')) {
+      var i = +b.getAttribute('data-dl'), c = eCols(), nm = EMP.rows[i][eIdx(/^nama$/)] || 'karyawan ini';
+      if (!window.confirm('Hapus ' + nm + ' dari sheet Employe? Tindakan ini tidak bisa dibatalkan.')) return;
+      b.disabled = true;
+      gs('spkEmpDel', SPK.token, EMP.nums[i], eKey(i)).then(function () { toast('Karyawan dihapus.', 'ok', 2500); return empLoad(true); })
+        .catch(function (er) { b.disabled = false; if (!spkExpired(er)) toast(errMsg(er), 'err', 6000); });
+    }
+  });
+  $('#empF').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var obj = {}, c = eCols(), ni = eIdx(/^nama$/);
+    $$('#empFF [data-f]').forEach(function (el) { obj[EMP.h[+el.getAttribute('data-f')]] = el.value.trim(); });
+    if (ni >= 0 && !obj[EMP.h[ni]]) { toast('Nama karyawan wajib diisi.', 'warn'); return; }
+    if (c.a >= 0 && c.n >= 0) { var non = $('#efN').checked; obj[EMP.h[c.a]] = !non; obj[EMP.h[c.n]] = non; }
+    var sv = $('#empMS'); sv.disabled = true;
+    var p = EF.mode === 'edit' ? gs('spkEmpUpd', SPK.token, EMP.nums[EF.i], eKey(EF.i), obj) : gs('spkEmpAdd', SPK.token, obj);
+    p.then(function () { empFormClose(); toast(EF.mode === 'edit' ? 'Perubahan disimpan.' : 'Karyawan ditambahkan.', 'ok', 2500); return empLoad(true); })
+      .catch(function (er) { if (!spkExpired(er)) toast(errMsg(er), 'err', 6000); }).then(function () { sv.disabled = false; });
+  });
   $('#empQ').addEventListener('input', function () { if (EMP.loaded) empDraw(); });
   $('#empRe').addEventListener('click', function () { empLoad(true); });
 
