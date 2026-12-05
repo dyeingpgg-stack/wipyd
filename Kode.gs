@@ -169,6 +169,9 @@ const API_FUNCS = {
   updateSoft: function (a) { return updateSoft(a[0]); },
   deleteSoft: function (a) { return deleteSoft(a[0]); },
   getSoftHari: function (a) { return getSoftHari(a[0]); },
+  spkLogin: function (a) { return spkLogin(a[0], a[1]); },
+  spkLogout: function (a) { return spkLogout(a[0]); },
+  spkEmploye: function (a) { return spkEmploye(a[0]); },
   getPageUrl: function (a) { return getPageUrl(a[0], a[1], a[2], a[3]); },
   planHilangTindak: function (a) { return planHilangTindak(a[0], a[1], a[2]); },
   hapusPlanLot: function (a) { return hapusPlanLot(a[0], a[1], a[2]); },
@@ -3752,4 +3755,58 @@ function diagnosaCelup() {
   const txt = out.join('\n');
   try { Logger.log(txt); } catch (e) { /* abaikan */ }
   return txt;
+}
+
+
+// ===== Page 5 SPK: login + data karyawan dari spreadsheet "SPK" =====
+// Sheet "user" = akun login (kolom judul: User / Username dan Password; kolom Nama opsional). Sheet "Employe" = data sub tab Employe.
+// User dan password dicocokkan TANPA membedakan huruf besar/kecil. Password tidak pernah dikirim ke aplikasi.
+const SPK_SS_ID = '1ArcRs3cjNV5PX-kdNBixJlgHf3rl_IoUh_d-L4i5p5k';
+const SPK_SESI_DETIK = 21600;   // sesi login 6 jam
+
+function spkSheet_(name) {
+  const ss = SpreadsheetApp.openById(SPK_SS_ID);
+  const want = String(name).toLowerCase();
+  const sh = ss.getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === want; })[0];
+  if (!sh) throw new Error('Sheet "' + name + '" tidak ditemukan di spreadsheet SPK.');
+  return sh;
+}
+function spkNorm_(v) { return str_(v).replace(/\s+/g, ' ').trim().toLowerCase(); }
+
+function spkLogin(user, pass) {
+  const u = spkNorm_(user), p = spkNorm_(pass);
+  if (!u || !p) throw new Error('User dan password wajib diisi.');
+  const sh = spkSheet_('user'), v = sh.getDataRange().getDisplayValues();
+  if (v.length < 2) throw new Error('Sheet "user" masih kosong.');
+  const h = v[0].map(spkNorm_);
+  const find = function (re, dflt) { const i = h.findIndex(function (x) { return re.test(x); }); return i >= 0 ? i : dflt; };
+  const iU = find(/^(user|username|user name|userid|user id|akun|login)$/, 0);
+  const iP = find(/^(password|pass|kata sandi|sandi|pw)$/, 1);
+  const iN = find(/^(nama|name|nama lengkap)$/, -1);
+  for (let r = 1; r < v.length; r++) {
+    if (spkNorm_(v[r][iU]) === u && spkNorm_(v[r][iP]) === p) {
+      const nama = (iN >= 0 && str_(v[r][iN]).trim()) ? str_(v[r][iN]).trim() : str_(v[r][iU]).trim();
+      const tok = Utilities.getUuid();
+      CacheService.getScriptCache().put('spk_' + tok, nama, SPK_SESI_DETIK);
+      return { ok: true, name: nama, token: tok };
+    }
+  }
+  throw new Error('User atau password salah.');
+}
+function spkCek_(token) {
+  const nama = token ? CacheService.getScriptCache().get('spk_' + str_(token)) : '';
+  if (!nama) { const e = new Error('Sesi login habis. Silakan login lagi.'); e.spk = 'SESI'; throw e; }
+  return nama;
+}
+function spkLogout(token) { try { CacheService.getScriptCache().remove('spk_' + str_(token)); } catch (e) { /* abaikan */ } return true; }
+
+function spkEmploye(token) {
+  spkCek_(token);
+  const sh = spkSheet_('Employe'), v = sh.getDataRange().getDisplayValues();
+  if (!v.length) return { headers: [], rows: [] };
+  let n = v[0].length;   // buang kolom kosong di kanan
+  while (n > 0 && !str_(v[0][n - 1]).trim()) n--;
+  const headers = v[0].slice(0, n).map(function (x) { return str_(x).trim(); });
+  const rows = v.slice(1).map(function (r) { return r.slice(0, n); }).filter(function (r) { return r.some(function (c) { return str_(c).trim(); }); });
+  return { headers: headers, rows: rows };
 }

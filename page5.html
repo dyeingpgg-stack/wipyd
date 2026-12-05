@@ -763,8 +763,9 @@
   .spk input[type=text],.spk input[type=password]{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--edge);background:rgba(var(--w-rgb),.06);color:var(--text);font:500 15px var(--body,inherit)}
   .spk input:focus{outline:none;border-color:rgba(var(--c-rgb),.6)}
   .spk .btn{appearance:none;border:1px solid rgba(var(--c-rgb),.45);background:rgba(var(--c-rgb),.14);color:var(--cyan);font:600 14px var(--display);min-height:44px;padding:0 18px;border-radius:12px;cursor:pointer}
+  .spk .btn{width:auto;min-height:44px;font-size:14px}
   .spk .btn.ghost{border-color:var(--edge);background:transparent;color:var(--dim)}
-  .spk-card .btn{width:100%;margin-top:16px}
+  .spk-card .btn{width:100%;margin-top:16px;min-height:48px}
   .spk-bar{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
   .spk-bar b{color:var(--text)}.spk-bar span{color:var(--dim);font-size:13px}
   .spk-sub{display:flex;gap:4px;padding:3px;border:1px solid var(--edge);border-radius:14px;background:rgba(var(--w-rgb),.04);align-self:flex-start;max-width:100%;overflow-x:auto}
@@ -775,7 +776,7 @@
   .spk .hidden,.spk [hidden],.tabbar .tab[hidden]{display:none !important}
   .spk-hero{text-align:center;margin:3vh auto 0;perspective:700px;user-select:none}
   .spk-t1{margin:0;font:700 clamp(54px,9vw,92px)/1 var(--display);letter-spacing:.14em;padding-left:.14em;display:flex;justify-content:center;transform:rotateX(var(--ry,0deg)) rotateY(var(--rx,0deg));transition:transform .15s ease-out}
-  .spk-t1 span{display:inline-block;background:linear-gradient(135deg,var(--cyan),var(--violet) 55%,var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(var(--c-rgb),.35));animation:spkIn .7s cubic-bezier(.2,.9,.3,1.2) both,spkFl 4s ease-in-out infinite}
+  .spk-t1 span{display:inline-block;background:linear-gradient(135deg,#059669,#10b981 28%,#4ade80 55%,#a3e635 82%,#d9f99d);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(74,222,128,.4));animation:spkIn .7s cubic-bezier(.2,.9,.3,1.2) both,spkFl 4s ease-in-out infinite}
   .spk-t1 span:nth-child(1){animation-delay:0s,.7s}.spk-t1 span:nth-child(2){animation-delay:.12s,1.2s}.spk-t1 span:nth-child(3){animation-delay:.24s,1.7s}
   .spk-t1 span:hover{transform:scale(1.18) rotate(-4deg);transition:transform .2s}
   .spk-t2{font:600 clamp(27px,4.5vw,46px)/1.15 var(--display);color:var(--text);margin-top:8px;animation:spkUp .7s .35s both}
@@ -803,11 +804,15 @@
   #spkGo.load span::after{content:"";display:inline-block;width:14px;height:14px;margin-left:10px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;vertical-align:-2px;animation:spkSp .7s linear infinite}
   @keyframes spkSp{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){.spk-t1 span,.spk-t2,.spk-t3,.spk-card{animation:none !important}}
+  .app.nolog{grid-template-columns:minmax(0,1fr) !important;grid-template-areas:"top" "main" !important}
+  .app.nolog .tabbar{display:none !important}
+  .tab-out{margin-top:auto}
+  .tab-out:hover{color:#ff6b8b}
 </style>
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
-<div class="app">
+<div class="app nolog" id="spkApp">
   <header class="topbar">
     <div class="brand">
       <svg class="orb" viewBox="0 0 40 40" aria-hidden="true">
@@ -860,12 +865,6 @@
           </div>
           <button type="submit" class="btn" id="spkGo"><span>Masuk</span></button>
         </form>
-        <div class="spk-draft">Draf: login belum terhubung ke spreadsheet. Sementara user dan password apa saja bisa masuk.</div>
-      </div>
-      <div class="spk-card" id="spkIn" hidden>
-        <h2>Sudah masuk</h2>
-        <p>Login sebagai <b id="spkWho"></b>. Buka tab Input Nilai atau HRMS di menu.</p>
-        <button type="button" class="btn ghost" id="spkOut">Keluar</button>
       </div>
     </div></section>
     <section class="view list" id="viewIn" aria-label="Input Nilai"><div class="spk">
@@ -877,16 +876,20 @@
         <button type="button" data-hr="nil" role="tab" aria-selected="false">Penilaian</button>
         <button type="button" data-hr="abs" role="tab" aria-selected="false">Absensi</button>
       </div>
-      <div class="spk-empty" id="hrEmp" data-hrp="emp">Employe: masih kosong. Data karyawan akan ditambahkan nanti.</div>
+      <div id="hrEmp" data-hrp="emp">
+        <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="empQ" placeholder="Cari karyawan..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="empN"></span><button type="button" class="btn ghost" id="empRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
+        <div class="spk-empty" id="empSt">Memuat data...</div>
+        <div class="table-wrap hidden" id="empW" style="max-height:62vh"><table><thead><tr id="empH"></tr></thead><tbody id="empB"></tbody></table></div>
+      </div>
       <div class="spk-empty" id="hrNil" data-hrp="nil" hidden>Penilaian: masih kosong. Data penilaian akan ditambahkan nanti.</div>
       <div class="spk-empty" id="hrAbs" data-hrp="abs" hidden>Absensi: masih kosong. Data absensi akan ditambahkan nanti.</div>
     </div></section>
   </main>
 
   <nav class="tabbar" aria-label="Menu SPK">
-    <button type="button" class="tab active" data-view="login" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l4 4-4 4M14 12H4"/></svg>Login</button>
-    <button type="button" class="tab" data-view="in" data-auth="1" hidden aria-selected="false"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Input Nilai</button>
+    <button type="button" class="tab active" data-view="in" data-auth="1" hidden aria-selected="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Input Nilai</button>
     <button type="button" class="tab" data-view="hr" data-auth="1" hidden aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8-.3 5 1.6 5 4.8"/></svg>HRMS</button>
+    <button type="button" class="tab tab-out" id="spkOut" data-auth="1" hidden><svg viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4M20 12H10"/></svg>Keluar</button>
   </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1036,36 +1039,36 @@
   var TABS = (ROOT.getAttribute('data-tabs') || '').split(',').filter(Boolean);
 
   /* ---------- Tab SPK: Input Nilai, HRMS ---------- */
-  var SPK_DRAFT = true;   // draf: login belum terhubung ke spreadsheet. Ganti dengan pengecekan server (gs) saat spreadsheet siap.
+  var SPK = { token: '', name: '' };
   function spkShowView(v) {
     $$('main .view').forEach(function (x) { x.classList.toggle('active', x.id === (v === 'hr' ? 'viewHr' : v === 'in' ? 'viewIn' : 'viewLogin')); });
-    $$('.tabbar .tab').forEach(function (t) { var on = t.getAttribute('data-view') === v; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $$('.tabbar .tab[data-view]').forEach(function (t) { var on = t.getAttribute('data-view') === v; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
   }
-  $$('.tabbar .tab').forEach(function (t) { t.addEventListener('click', function () { spkShowView(t.getAttribute('data-view')); }); });
+  $$('.tabbar .tab[data-view]').forEach(function (t) { t.addEventListener('click', function () { spkShowView(t.getAttribute('data-view')); if (t.getAttribute('data-view') === 'hr') empLoad(false); }); });
   function hrShow(k) {
     $$('.spk-sub button').forEach(function (b) { var on = b.getAttribute('data-hr') === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     $$('[data-hrp]').forEach(function (p) { p.hidden = p.getAttribute('data-hrp') !== k; });
   }
-  $$('.spk-sub button').forEach(function (b) { b.addEventListener('click', function () { hrShow(b.getAttribute('data-hr')); }); });
-  function spkSession(u) {
-    var on = !!u; $('#spkLogin').hidden = on; $('#spkIn').hidden = !on; $('#spkWho').textContent = u || '';
+  $$('.spk-sub button').forEach(function (b) { b.addEventListener('click', function () { hrShow(b.getAttribute('data-hr')); if (b.getAttribute('data-hr') === 'emp') empLoad(false); }); });
+  function spkSession(u, tok) {
+    var on = !!u; SPK.name = u || ''; SPK.token = on ? (tok || '') : '';
+    $('#spkApp').classList.toggle('nolog', !on);
+    $('#subtitle').textContent = on ? 'SPK · ' + u : 'SPK';
     $$('.tabbar .tab[data-auth]').forEach(function (t) { t.hidden = !on; });
-    if (!on) spkShowView('login');
-    try { if (on) sessionStorage.setItem('wipyd_spk_user', u); else sessionStorage.removeItem('wipyd_spk_user'); } catch (e) { /* abaikan */ }
+    if (!on) { spkShowView('login'); EMP.loaded = false; }
+    try { if (on) { sessionStorage.setItem('wipyd_spk_user', u); sessionStorage.setItem('wipyd_spk_tok', SPK.token); } else { sessionStorage.removeItem('wipyd_spk_user'); sessionStorage.removeItem('wipyd_spk_tok'); } } catch (e) { /* abaikan */ }
   }
+  function spkExpired(e) { var m = errMsg(e); if (/Sesi login habis/.test(m)) { spkSession(''); toast(m, 'warn', 5000); return true; } return false; }
   $('#spkForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var u = $('#spkUser').value.trim(), p = $('#spkPass').value, card = $('#spkLogin');
-    if (!u || !p) {
-      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-      $(!u ? '#spkUser' : '#spkPass').focus(); toast('User dan password wajib diisi.', 'warn'); return;
-    }
+    var shake = function () { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); };
+    if (!u || !p) { shake(); $(!u ? '#spkUser' : '#spkPass').focus(); toast('User dan password wajib diisi.', 'warn'); return; }
     var go = $('#spkGo'); go.classList.add('load'); go.disabled = true;
-    setTimeout(function () {   // jeda singkat agar terasa interaktif; nanti diganti pemanggilan server
-      go.classList.remove('load'); go.disabled = false;
-      if (SPK_DRAFT) { $('#spkPass').value = ''; spkSession(u); spkShowView('in'); return; }
-      toast('Login belum tersedia.', 'warn');
-    }, 600);
+    gs('spkLogin', u, p).then(function (r) {
+      $('#spkPass').value = ''; spkSession(r.name, r.token); spkShowView('in');
+    }).catch(function (er) { shake(); toast(errMsg(er), 'err', 5000); $('#spkPass').select(); })
+      .then(function () { go.classList.remove('load'); go.disabled = false; });
   });
   $('#spkEye').addEventListener('click', function () {
     var i = $('#spkPass'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; this.classList.toggle('on', show);
@@ -1077,8 +1080,28 @@
     var x = e.clientX / window.innerWidth - .5, y = e.clientY / window.innerHeight - .5;
     t.style.setProperty('--rx', (x * 14).toFixed(1) + 'deg'); t.style.setProperty('--ry', (-y * 14).toFixed(1) + 'deg');
   });
-  $('#spkOut').addEventListener('click', function () { spkSession(''); $('#spkUser').value = ''; });
-  try { var su = sessionStorage.getItem('wipyd_spk_user'); if (su) spkSession(su); } catch (e) { /* abaikan */ }
+  $('#spkOut').addEventListener('click', function () { var t = SPK.token; spkSession(''); $('#spkUser').value = ''; if (t) gs('spkLogout', t).catch(function () { /* abaikan */ }); });
+  try { var su = sessionStorage.getItem('wipyd_spk_user'), st = sessionStorage.getItem('wipyd_spk_tok'); if (su && st) spkSession(su, st); } catch (e) { /* abaikan */ }
+
+  /* ---------- HRMS > Employe (sheet "Employe") ---------- */
+  var EMP = { loaded: false, busy: false, h: [], rows: [] };
+  function empDraw() {
+    var q = nq($('#empQ').value.trim()), rows = q ? EMP.rows.filter(function (r) { return nq(r.join(' ')).indexOf(q) >= 0; }) : EMP.rows;
+    $('#empN').textContent = rows.length + ' dari ' + EMP.rows.length + ' karyawan';
+    $('#empH').innerHTML = EMP.h.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('');
+    $('#empB').innerHTML = rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('');
+    $('#empW').classList.toggle('hidden', !rows.length);
+    $('#empSt').hidden = !!rows.length; $('#empSt').textContent = EMP.rows.length ? 'Tidak ada karyawan yang cocok.' : 'Sheet Employe masih kosong.';
+  }
+  function empLoad(force) {
+    if (!SPK.token || EMP.busy || (EMP.loaded && !force)) return;
+    EMP.busy = true; $('#empSt').hidden = false; $('#empSt').textContent = 'Memuat data...'; $('#empW').classList.add('hidden');
+    gs('spkEmploye', SPK.token).then(function (r) { EMP.h = r.headers || []; EMP.rows = r.rows || []; EMP.loaded = true; empDraw(); })
+      .catch(function (e) { if (!spkExpired(e)) { $('#empSt').hidden = false; $('#empSt').textContent = 'Gagal memuat: ' + errMsg(e); } })
+      .then(function () { EMP.busy = false; });
+  }
+  $('#empQ').addEventListener('input', function () { if (EMP.loaded) empDraw(); });
+  $('#empRe').addEventListener('click', function () { empLoad(true); });
 
   $('#btnRefresh').addEventListener('click', function () { location.reload(); });
 
