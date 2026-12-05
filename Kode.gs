@@ -170,6 +170,7 @@ const API_FUNCS = {
   deleteSoft: function (a) { return deleteSoft(a[0]); },
   getSoftHari: function (a) { return getSoftHari(a[0]); },
   spkLogin: function (a) { return spkLogin(a[0], a[1]); },
+  spkUsers: function () { return spkUsers(); },
   spkLogout: function (a) { return spkLogout(a[0]); },
   spkEmploye: function (a) { return spkEmploye(a[0]); },
   getPageUrl: function (a) { return getPageUrl(a[0], a[1], a[2], a[3]); },
@@ -3773,40 +3774,93 @@ function spkSheet_(name) {
 }
 function spkNorm_(v) { return str_(v).replace(/\s+/g, ' ').trim().toLowerCase(); }
 
+function spkUserCols_(h) {
+  const find = function (re, dflt) { const i = h.findIndex(function (x) { return re.test(x); }); return i >= 0 ? i : dflt; };
+  const role = find(/^(role|roles|jabatan|hak akses|akses|level)$/, 1);
+  return {
+    u: find(/^(user|username|user name|userid|user id|akun|login)$/, role),   // tanpa kolom User: nama akun = kolom Role
+    p: find(/^(password|pass|kata sandi|sandi|pw)$/, 2),
+    n: find(/^(nama|name|nama lengkap)$/, -1),
+    r: role,
+    k: find(/^(rules?|aturan|keterangan)$/, -1)
+  };
+}
+// Kunci role untuk pencocokan: huruf kecil tanpa spasi ("Kss A" -> "kssa")
+function spkKey_(v) { return spkNorm_(v).replace(/\s+/g, ''); }
+function spkAdmin_(role, rule) { return spkKey_(role) === 'admin' || /semua\s*akses|^all$/.test(spkNorm_(rule)); }
+// Daftar akun untuk dropdown User (hanya nama akun, tanpa password dan tanpa role)
+function spkUsers() {
+  const v = spkSheet_('user').getDataRange().getDisplayValues();
+  if (v.length < 2) return [];
+  const c = spkUserCols_(v[0].map(spkNorm_)), out = [], seen = {};
+  for (let r = 1; r < v.length; r++) {
+    const u = str_(v[r][c.u]).trim(), k = spkNorm_(u);
+    if (u && !seen[k]) { seen[k] = 1; out.push(u); }
+  }
+  return out;
+}
 function spkLogin(user, pass) {
   const u = spkNorm_(user), p = spkNorm_(pass);
   if (!u || !p) throw new Error('User dan password wajib diisi.');
   const sh = spkSheet_('user'), v = sh.getDataRange().getDisplayValues();
   if (v.length < 2) throw new Error('Sheet "user" masih kosong.');
-  const h = v[0].map(spkNorm_);
-  const find = function (re, dflt) { const i = h.findIndex(function (x) { return re.test(x); }); return i >= 0 ? i : dflt; };
-  const iU = find(/^(user|username|user name|userid|user id|akun|login)$/, 0);
-  const iP = find(/^(password|pass|kata sandi|sandi|pw)$/, 1);
-  const iN = find(/^(nama|name|nama lengkap)$/, -1);
+  const c = spkUserCols_(v[0].map(spkNorm_));
   for (let r = 1; r < v.length; r++) {
-    if (spkNorm_(v[r][iU]) === u && spkNorm_(v[r][iP]) === p) {
-      const nama = (iN >= 0 && str_(v[r][iN]).trim()) ? str_(v[r][iN]).trim() : str_(v[r][iU]).trim();
+    if (spkNorm_(v[r][c.u]) === u && spkNorm_(v[r][c.p]) === p) {
+      const nama = (c.n >= 0 && str_(v[r][c.n]).trim()) ? str_(v[r][c.n]).trim() : str_(v[r][c.u]).trim();
+      const roleRaw = c.r >= 0 ? str_(v[r][c.r]).trim() : '', rule = c.k >= 0 ? str_(v[r][c.k]) : '';
       const tok = Utilities.getUuid();
-      CacheService.getScriptCache().put('spk_' + tok, nama, SPK_SESI_DETIK);
-      return { ok: true, name: nama, token: tok };
+      CacheService.getScriptCache().put('spk_' + tok, JSON.stringify({ name: nama, role: roleRaw, key: spkKey_(roleRaw), admin: spkAdmin_(roleRaw, rule) }), SPK_SESI_DETIK);
+      return { ok: true, name: nama, role: roleRaw, token: tok };
     }
   }
   throw new Error('User atau password salah.');
 }
 function spkCek_(token) {
-  const nama = token ? CacheService.getScriptCache().get('spk_' + str_(token)) : '';
-  if (!nama) { const e = new Error('Sesi login habis. Silakan login lagi.'); e.spk = 'SESI'; throw e; }
-  return nama;
+  const s = token ? CacheService.getScriptCache().get('spk_' + str_(token)) : '';
+  if (!s) { const e = new Error('Sesi login habis. Silakan login lagi.'); e.spk = 'SESI'; throw e; }
+  return JSON.parse(s);
 }
 function spkLogout(token) { try { CacheService.getScriptCache().remove('spk_' + str_(token)); } catch (e) { /* abaikan */ } return true; }
 
 function spkEmploye(token) {
-  spkCek_(token);
+  const ses = spkCek_(token);
+  if (!ses.key) throw new Error('Role akun ini kosong di sheet "User". Hubungi admin.');
   const sh = spkSheet_('Employe'), v = sh.getDataRange().getDisplayValues();
-  if (!v.length) return { headers: [], rows: [] };
+  if (!v.length) return { headers: [], rows: [], role: ses.role };
   let n = v[0].length;   // buang kolom kosong di kanan
   while (n > 0 && !str_(v[0][n - 1]).trim()) n--;
+  const hn = v[0].slice(0, n).map(spkNorm_);
   const headers = v[0].slice(0, n).map(function (x) { return str_(x).trim(); });
-  const rows = v.slice(1).map(function (r) { return r.slice(0, n); }).filter(function (r) { return r.some(function (c) { return str_(c).trim(); }); });
-  return { headers: headers, rows: rows };
+  let rows = v.slice(1).map(function (r) { return r.slice(0, n); }).filter(function (r) { return r.some(function (c) { return str_(c).trim(); }); });
+  if (!ses.admin) {   // bukan admin: hanya karyawan dengan Role yang sama dengan akun
+    const iR = hn.findIndex(function (x) { return /^(role|roles)$/.test(x); });
+    if (iR < 0) throw new Error('Kolom Role tidak ditemukan di sheet Employe, jadi data tidak bisa dibatasi per role.');
+    rows = rows.filter(function (r) { return spkKey_(r[iR]) === ses.key; });
+  }
+  return { headers: headers, rows: rows, role: ses.role };
+}
+
+// Diagnosa SPK: jalankan dari editor Apps Script (pilih diagnosaSpk > Run), lalu buka Execution log dan kirim hasilnya.
+// Menampilkan nama sheet, judul kolom, kolom yang dikenali, role tiap akun (password disamarkan), dan jumlah karyawan per grup.
+function diagnosaSpk() {
+  const ss = SpreadsheetApp.openById(SPK_SS_ID);
+  Logger.log('Sheet: ' + ss.getSheets().map(function (s) { return '"' + s.getName() + '" (' + s.getLastRow() + ' baris)'; }).join(', '));
+  const su = spkSheet_('user').getDataRange().getDisplayValues();
+  Logger.log('USER judul: ' + JSON.stringify(su[0]));
+  const c = spkUserCols_(su[0].map(spkNorm_));
+  Logger.log('USER kolom dikenali -> akun:' + c.u + ' password:' + c.p + ' role:' + c.r + ' rules:' + c.k);
+  for (let r = 1; r < su.length; r++) {
+    if (!su[r].some(function (x) { return str_(x).trim(); })) continue;
+    Logger.log('  akun="' + su[r][c.u] + '" password=' + (str_(su[r][c.p]) ? '(terisi)' : '(KOSONG)') + ' rules="' + (c.k >= 0 ? su[r][c.k] : '') + '" admin=' + spkAdmin_(su[r][c.r], c.k >= 0 ? su[r][c.k] : ''));
+  }
+  const se = spkSheet_('Employe').getDataRange().getDisplayValues();
+  Logger.log('EMPLOYE judul: ' + JSON.stringify(se[0]));
+  const iR = se[0].map(spkNorm_).findIndex(function (x) { return /^(role|roles)$/.test(x); });
+  Logger.log('EMPLOYE kolom Role: ' + iR);
+  if (iR >= 0) {
+    const cnt = {};
+    for (let r = 1; r < se.length; r++) { if (!se[r].some(function (x) { return str_(x).trim(); })) continue; const k = '"' + str_(se[r][iR]).trim() + '"'; cnt[k] = (cnt[k] || 0) + 1; }
+    Object.keys(cnt).forEach(function (k) { Logger.log('  isi Role ' + k + ': ' + cnt[k] + ' karyawan'); });
+  }
 }

@@ -808,6 +808,11 @@
   .app.nolog .tabbar{display:none !important}
   .tab-out{margin-top:auto}
   .tab-out:hover{color:#ff6b8b}
+  .spk-sel select{width:100%;box-sizing:border-box;min-height:52px;padding:12px 44px 0 14px;border-radius:12px;border:1px solid var(--edge);background:rgba(var(--w-rgb),.06);color:var(--text);font:500 15px var(--body,inherit);appearance:none;-webkit-appearance:none;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+  .spk-sel select:focus{outline:none;border-color:rgba(var(--c-rgb),.6);box-shadow:0 0 0 3px rgba(var(--c-rgb),.18)}
+  .spk-sel select option{background:var(--surface,#0b1020);color:var(--text)}
+  .spk-sel label{top:7px !important;font-size:11px !important;color:var(--cyan) !important}
+  .spk-sel>svg{top:16px}
 </style>
 </head>
 <body>
@@ -853,10 +858,10 @@
       <div class="spk-card" id="spkLogin">
         <h2>Login</h2>
         <form id="spkForm" autocomplete="off" novalidate>
-          <div class="spk-fld">
-            <input type="text" id="spkUser" placeholder=" " autocapitalize="off" autocomplete="username" spellcheck="false">
+          <div class="spk-fld spk-sel">
+            <select id="spkUser" aria-label="User"><option value="">Memuat daftar user...</option></select>
             <label for="spkUser">User</label>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </div>
           <div class="spk-fld">
             <input type="password" id="spkPass" placeholder=" " autocomplete="current-password">
@@ -877,7 +882,7 @@
         <button type="button" data-hr="abs" role="tab" aria-selected="false">Absensi</button>
       </div>
       <div id="hrEmp" data-hrp="emp">
-        <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="empQ" placeholder="Cari karyawan..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="empN"></span><button type="button" class="btn ghost" id="empRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
+        <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="empQ" data-draft="empQ" placeholder="Cari karyawan..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="empN"></span><button type="button" class="btn ghost" id="empRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
         <div class="spk-empty" id="empSt">Memuat data...</div>
         <div class="table-wrap hidden" id="empW" style="max-height:62vh"><table><thead><tr id="empH"></tr></thead><tbody id="empB"></tbody></table></div>
       </div>
@@ -1039,7 +1044,7 @@
   var TABS = (ROOT.getAttribute('data-tabs') || '').split(',').filter(Boolean);
 
   /* ---------- Tab SPK: Input Nilai, HRMS ---------- */
-  var SPK = { token: '', name: '' };
+  var SPK = { token: '', name: '', role: '' };
   function spkShowView(v) {
     $$('main .view').forEach(function (x) { x.classList.toggle('active', x.id === (v === 'hr' ? 'viewHr' : v === 'in' ? 'viewIn' : 'viewLogin')); });
     $$('.tabbar .tab[data-view]').forEach(function (t) { var on = t.getAttribute('data-view') === v; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
@@ -1050,10 +1055,10 @@
     $$('[data-hrp]').forEach(function (p) { p.hidden = p.getAttribute('data-hrp') !== k; });
   }
   $$('.spk-sub button').forEach(function (b) { b.addEventListener('click', function () { hrShow(b.getAttribute('data-hr')); if (b.getAttribute('data-hr') === 'emp') empLoad(false); }); });
-  function spkSession(u, tok) {
-    var on = !!u; SPK.name = u || ''; SPK.token = on ? (tok || '') : '';
+  function spkSession(u, tok, role) {
+    var on = !!u; SPK.name = u || ''; SPK.role = on ? (role || '') : ''; SPK.token = on ? (tok || '') : '';
     $('#spkApp').classList.toggle('nolog', !on);
-    $('#subtitle').textContent = on ? 'SPK · ' + u : 'SPK';
+    $('#subtitle').textContent = on ? 'SPK · ' + u + (role ? ' (' + role + ')' : '') : 'SPK';
     $$('.tabbar .tab[data-auth]').forEach(function (t) { t.hidden = !on; });
     if (!on) { spkShowView('login'); EMP.loaded = false; }
     try { if (on) { sessionStorage.setItem('wipyd_spk_user', u); sessionStorage.setItem('wipyd_spk_tok', SPK.token); } else { sessionStorage.removeItem('wipyd_spk_user'); sessionStorage.removeItem('wipyd_spk_tok'); } } catch (e) { /* abaikan */ }
@@ -1066,7 +1071,8 @@
     if (!u || !p) { shake(); $(!u ? '#spkUser' : '#spkPass').focus(); toast('User dan password wajib diisi.', 'warn'); return; }
     var go = $('#spkGo'); go.classList.add('load'); go.disabled = true;
     gs('spkLogin', u, p).then(function (r) {
-      $('#spkPass').value = ''; spkSession(r.name, r.token); spkShowView('in');
+      lsSet('wipyd_spk_lastuser', u);
+      $('#spkPass').value = ''; spkSession(r.name, r.token, r.role); spkDraftLoad(); spkShowView('in');
     }).catch(function (er) { shake(); toast(errMsg(er), 'err', 5000); $('#spkPass').select(); })
       .then(function () { go.classList.remove('load'); go.disabled = false; });
   });
@@ -1081,7 +1087,39 @@
     t.style.setProperty('--rx', (x * 14).toFixed(1) + 'deg'); t.style.setProperty('--ry', (-y * 14).toFixed(1) + 'deg');
   });
   $('#spkOut').addEventListener('click', function () { var t = SPK.token; spkSession(''); $('#spkUser').value = ''; if (t) gs('spkLogout', t).catch(function () { /* abaikan */ }); });
-  try { var su = sessionStorage.getItem('wipyd_spk_user'), st = sessionStorage.getItem('wipyd_spk_tok'); if (su && st) spkSession(su, st); } catch (e) { /* abaikan */ }
+  /* Muat ulang halaman (Ctrl+R, F5, tombol muat ulang) = otomatis keluar. Isian yang belum selesai tetap tersimpan (draf) dan kembali setelah login. */
+  try { var st0 = sessionStorage.getItem('wipyd_spk_tok'); if (st0) gs('spkLogout', st0).catch(function () { /* abaikan */ }); sessionStorage.removeItem('wipyd_spk_tok'); sessionStorage.removeItem('wipyd_spk_user'); } catch (e) { /* abaikan */ }
+  var DKEY = 'wipyd_spk_draft';
+  function dAll() { try { return JSON.parse(lsGet(DKEY) || '{}') || {}; } catch (e) { return {}; } }
+  function dUser() { return String(SPK.name || '').toLowerCase(); }
+  function spkDraftSave(el) {
+    if (!SPK.name) return;
+    var all = dAll(), me = all[dUser()] || {}; me[el.getAttribute('data-draft')] = el.type === 'checkbox' ? el.checked : el.value; all[dUser()] = me;
+    lsSet(DKEY, JSON.stringify(all));
+  }
+  function spkDraftLoad() {
+    var me = dAll()[dUser()] || {};
+    $$('[data-draft]').forEach(function (el) {
+      var k = el.getAttribute('data-draft'); if (!(k in me)) return;
+      if (el.type === 'checkbox') el.checked = !!me[k]; else el.value = me[k];
+      try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* abaikan */ }
+    });
+  }
+  document.addEventListener('input', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-draft')) spkDraftSave(t); });
+  document.addEventListener('change', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-draft')) spkDraftSave(t); });
+  window.spkDraftClear = function (name) { var all = dAll(), me = all[dUser()] || {}; delete me[name]; all[dUser()] = me; lsSet(DKEY, JSON.stringify(all)); };   // dipanggil form Input Nilai setelah berhasil simpan
+
+  /* ---------- Dropdown User ---------- */
+  function usersLoad() {
+    var sel = $('#spkUser');
+    gs('spkUsers').then(function (list) {
+      list = list || [];
+      sel.innerHTML = '<option value="">Pilih user</option>' + list.map(function (u) { return '<option value="' + esc(u) + '">' + esc(u) + '</option>'; }).join('');
+      var last = lsGet('wipyd_spk_lastuser'); if (last && list.indexOf(last) >= 0) sel.value = last;
+    }).catch(function (e) { sel.innerHTML = '<option value="">Gagal memuat user. Ketuk untuk coba lagi</option>'; toast('Daftar user gagal dimuat. ' + errMsg(e), 'err', 6000); });
+  }
+  $('#spkUser').addEventListener('mousedown', function () { if (!this.options.length || /Gagal/.test(this.options[0].text)) usersLoad(); });
+  usersLoad();
 
   /* ---------- HRMS > Employe (sheet "Employe") ---------- */
   var EMP = { loaded: false, busy: false, h: [], rows: [] };
