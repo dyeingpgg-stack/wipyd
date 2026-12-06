@@ -174,6 +174,8 @@ const API_FUNCS = {
   spkLogout: function (a) { return spkLogout(a[0]); },
   spkEmploye: function (a) { return spkEmploye(a[0]); },
   spkNilaiKaryawan: function (a) { return spkNilaiKaryawan(a[0]); },
+  spkNilaiForm: function (a) { return spkNilaiForm(a[0], a[1]); },
+  spkNilaiSave: function (a) { return spkNilaiSave(a[0], a[1], a[2]); },
   spkEmpAdd: function (a) { return spkEmpAdd(a[0], a[1]); },
   spkEmpUpd: function (a) { return spkEmpUpd(a[0], a[1], a[2], a[3]); },
   spkEmpTog: function (a) { return spkEmpTog(a[0], a[1], a[2], a[3], a[4]); },
@@ -3943,6 +3945,113 @@ function spkEmpDel(token, rowNo, idKey) {
     const E = spkEmpSheet_(); rowNo = spkEmpCek_(E, rowNo, idKey);
     E.sh.deleteRow(rowNo); SpreadsheetApp.flush();
     return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+// ===== SPK: Input Nilai (Kualitas + Kuantitas, skor 1-5) =====
+// Alur dari aplikasi lama: setiap role menilai karyawan grupnya, hasil disimpan per grup di sheet A, B, C, NS, MTC, LAB, QC.
+// Kolom sheet nilai: TIMESTAMPS | GRUP | NO.REG | NAMA | JAB | KUALITAS | KUANTITAS | SKOR | PERIODE
+// Daftar karyawan TIDAK ada di kode: dibaca dari sheet Employe (kolom Role, Aktif/Non Aktif).
+const SPK_BUKA_DARI = 15, SPK_BUKA_SAMPAI = 25;   // jendela input tiap bulan (tanggal). Admin boleh kapan saja.
+const SPK_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const SPK_NILAI_HEAD = ['TIMESTAMPS', 'GRUP', 'NO.REG', 'NAMA', 'JAB', 'KUALITAS', 'KUANTITAS', 'SKOR', 'PERIODE'];
+const SPK_ROLE_SHEET = { kssa: 'A', kssb: 'B', kssc: 'C', ns: 'NS', mtc: 'MTC', lab: 'LAB', qc: 'QC' };   // kunci Role -> nama sheet nilai
+
+function spkPeriode_(offsetBulan) {
+  const now = new Date(), tz = 'Asia/Jakarta';
+  let m = Number(Utilities.formatDate(now, tz, 'M')) - 1 + (offsetBulan || 0), y = Number(Utilities.formatDate(now, tz, 'yyyy'));
+  while (m < 0) { m += 12; y--; }
+  const d = Number(Utilities.formatDate(now, tz, 'd'));
+  return { readable: SPK_BULAN[m] + ' ' + y, isOpen: d >= SPK_BUKA_DARI && d <= SPK_BUKA_SAMPAI, day: d };
+}
+function spkReg_(s) {
+  const c = str_(s).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return /^\d+$/.test(c) ? (c.replace(/^0+/, '') || '0') : c;
+}
+function spkNilaiSheet_(name) {
+  const ss = SpreadsheetApp.openById(SPK_SS_ID), want = String(name).toLowerCase();
+  let sh = ss.getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === want; })[0];
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(SPK_NILAI_HEAD); sh.setFrozenRows(1); }
+  if (sh.getLastRow() === 0) { sh.appendRow(SPK_NILAI_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+function spkNilaiCols_(headerRow) {   // posisi kolom menurut judul (cadangan: urutan standar)
+  const h = headerRow.map(spkNorm_), c = {};
+  SPK_NILAI_HEAD.forEach(function (name, i) { const x = h.indexOf(name.toLowerCase()); c[name] = x >= 0 ? x : i; });
+  return c;
+}
+// Karyawan Aktif untuk satu role (dari sheet Employe), urut menurut NO / ID UNIK
+function spkNilaiEmp_(roleKey) {
+  const E = spkEmpSheet_(), out = [];
+  if (!E.n) return out;
+  if (E.iR < 0) throw new Error('Kolom Role tidak ditemukan di sheet Employe.');
+  const iNama = E.hn.indexOf('nama'), iJab = E.hn.findIndex(function (x) { return /^jab/.test(x); });
+  for (let r = 1; r < E.v.length; r++) {
+    const row = E.v[r];
+    if (!row.slice(0, E.n).some(function (c) { return str_(c).trim(); })) continue;
+    if (spkKey_(row[E.iR]) !== roleKey) continue;
+    if (E.iN >= 0 && spkTruthy_(row[E.iN])) continue;   // Non Aktif tidak bisa dinilai
+    const reg = iNama >= 0 && E.iReg >= 0 ? str_(row[E.iReg]).trim() : '';
+    if (!reg || iNama < 0 || !str_(row[iNama]).trim()) continue;
+    out.push({ id: E.iId >= 0 ? str_(row[E.iId]).trim() : '', noReg: reg, nama: str_(row[iNama]).trim(), jab: iJab >= 0 ? str_(row[iJab]).trim() : '',
+      urut: E.iId >= 0 ? (parseInt(str_(row[E.iId]).replace(/\D/g, ''), 10) || 999999) : r });
+  }
+  out.sort(function (a, b) { return a.urut - b.urut; });
+  return out;
+}
+function spkNilaiRead_(sheetName, per) {
+  const sh = spkNilaiSheet_(sheetName), out = {};
+  if (sh.getLastRow() < 2) return out;
+  const v = sh.getDataRange().getDisplayValues(), c = spkNilaiCols_(v[0]);
+  for (let r = 1; r < v.length; r++) {
+    if (str_(v[r][c['PERIODE']]).trim() !== per) continue;
+    out[spkReg_(v[r][c['NO.REG']])] = { n1: Number(v[r][c['KUALITAS']]), n2: Number(v[r][c['KUANTITAS']]) };
+  }
+  return out;
+}
+function spkNilaiTarget_(ses, asRole) {   // role yang dinilai: admin boleh memilih, lainnya selalu role sendiri
+  const key = ses.admin ? spkKey_(asRole || 'Kss A') : ses.key;
+  if (!SPK_ROLE_SHEET[key]) throw new Error('Role "' + (ses.admin ? asRole : ses.role) + '" tidak punya sheet nilai (A, B, C, NS, MTC, LAB, QC).');
+  return { key: key, sheet: SPK_ROLE_SHEET[key] };
+}
+function spkNilaiForm(token, asRole) {
+  const ses = spkCek_(token), t = spkNilaiTarget_(ses, asRole), per = spkPeriode_(0), prev = spkPeriode_(-1);
+  const emp = spkNilaiEmp_(t.key);
+  const roles = ses.admin ? spkUsers().filter(function (u) { return SPK_ROLE_SHEET[spkKey_(u)]; }) : [];
+  return { group: t.sheet, role: ses.admin ? (asRole || 'Kss A') : ses.role, admin: !!ses.admin, roles: roles,
+    period: per, prevPeriod: prev.readable, canEdit: per.isOpen || !!ses.admin,
+    employees: emp.map(function (e) { return { id: e.id, noReg: e.noReg, nama: e.nama, jab: e.jab, key: spkReg_(e.noReg) }; }),
+    saved: spkNilaiRead_(t.sheet, per.readable), prev: spkNilaiRead_(t.sheet, prev.readable) };
+}
+// records: [{noReg, nil1, nil2}] - aman dikirim ulang (upsert per NO.REG + PERIODE)
+function spkNilaiSave(token, asRole, records) {
+  const ses = spkCek_(token), t = spkNilaiTarget_(ses, asRole), per = spkPeriode_(0);
+  if (!per.isOpen && !ses.admin) throw new Error('Input ditutup. Dibuka tanggal ' + SPK_BUKA_DARI + '-' + SPK_BUKA_SAMPAI + ' tiap bulan.');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const emp = {}; spkNilaiEmp_(t.key).forEach(function (e) { emp[spkReg_(e.noReg)] = e; });
+    const sh = spkNilaiSheet_(t.sheet), v = sh.getDataRange().getDisplayValues(), c = spkNilaiCols_(v[0]), W = Math.max(v[0].length, 9);
+    const idx = {};
+    for (let r = 1; r < v.length; r++) if (str_(v[r][c['PERIODE']]).trim() === per.readable) idx[spkReg_(v[r][c['NO.REG']])] = r + 1;
+    const results = [], add = [];
+    (records || []).forEach(function (rec) {
+      const key = spkReg_(rec.noReg), e = emp[key], n1 = Number(rec.nil1), n2 = Number(rec.nil2);
+      if (!e) return results.push({ noReg: rec.noReg, status: 'error', msg: 'Bukan karyawan aktif grup ' + t.sheet });
+      if ([n1, n2].some(function (n) { return !(n >= 1 && n <= 5 && n % 1 === 0); })) return results.push({ noReg: rec.noReg, status: 'error', msg: 'Nilai harus 1-5' });
+      const line = new Array(W).fill('');
+      line[c['TIMESTAMPS']] = new Date(); line[c['GRUP']] = t.sheet; line[c['NO.REG']] = e.noReg; line[c['NAMA']] = e.nama; line[c['JAB']] = e.jab;
+      line[c['KUALITAS']] = n1; line[c['KUANTITAS']] = n2; line[c['SKOR']] = n1 + n2; line[c['PERIODE']] = per.readable;
+      if (idx[key] > 0) { sh.getRange(idx[key], 1, 1, W).setValues([line]); results.push({ noReg: e.noReg, status: 'updated' }); }
+      else if (!idx[key]) { add.push(line); idx[key] = -1; results.push({ noReg: e.noReg, status: 'new' }); }
+      else results.push({ noReg: e.noReg, status: 'updated' });
+    });
+    if (add.length) {
+      const start = sh.getLastRow() + 1;
+      sh.getRange(start, c['NO.REG'] + 1, add.length, 1).setNumberFormat('@');
+      sh.getRange(start, 1, add.length, W).setValues(add);
+    }
+    SpreadsheetApp.flush();
+    return { results: results };
   } finally { lock.releaseLock(); }
 }
 

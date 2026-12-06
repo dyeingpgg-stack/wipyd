@@ -830,6 +830,59 @@
   .eb{appearance:none;border:1px solid var(--edge);background:transparent;color:var(--dim);border-radius:8px;min-height:30px;padding:0 10px;font:600 12px var(--display);cursor:pointer;margin-right:6px}
   .eb:hover{color:var(--cyan);border-color:rgba(var(--c-rgb),.5)}.eb.del:hover{color:#ff6b8b;border-color:#ff6b8b}
   .emp-badge{display:inline-block;font-size:11px;color:#ff9db1;border:1px solid rgba(255,107,139,.4);border-radius:8px;padding:1px 6px;margin-left:8px}
+  .nl{width:100%;max-width:580px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  #nlForm,#nlRev{display:flex;flex-direction:column;gap:12px}#nlForm[hidden],#nlRev[hidden]{display:none}
+  .nl-top{display:flex;gap:14px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding:2px 2px 4px}
+  .nl-lbl{font-size:11px;color:var(--dim);letter-spacing:.04em;text-transform:uppercase}
+  .nl-top b{font:700 16px var(--display);color:var(--text)}
+  .nl-as{display:flex;flex-direction:column;gap:3px;flex:1 1 160px;min-width:140px}
+  .nl-as select,#nlJump{min-height:40px;border-radius:12px;border:1px solid var(--edge);background:rgba(var(--w-rgb),.06);color:var(--text);font:600 13px var(--body,inherit);padding:0 10px;max-width:100%}
+  .nl-card{position:relative;border-radius:22px;padding:22px 22px 20px;color:#e9eefc;background:#0e1527;border:1px solid #223049;box-shadow:0 18px 40px -22px rgba(0,0,0,.8);font-family:ui-monospace,"JetBrains Mono","IBM Plex Mono",SFMono-Regular,Consolas,monospace}
+  .nl-card .lb{font-size:12px;letter-spacing:.22em;text-transform:uppercase;font-weight:700;color:#10d99a}
+  .nl-card h2{margin:10px 0 12px;font:800 clamp(26px,6vw,34px)/1.1 var(--display);color:#fff;letter-spacing:.01em;word-break:break-word;padding-right:64px}
+  .nl-card .m{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:14px;color:#8fa0bd}
+  .nl-card .m b{color:#fff;font-weight:800}.nl-card .m b.g{color:#10d99a}
+  .nl-card .chip{background:rgba(16,217,154,.1);border:1px solid rgba(16,217,154,.45);border-radius:10px;padding:4px 12px;font-weight:800;font-size:13px;color:#10d99a}
+  .nl-card .m i{font-style:normal;color:#3a4a66}
+  .nl-card .ico{position:absolute;right:20px;top:18px;width:52px;height:52px;fill:none;stroke:#2b3753;stroke-width:3;stroke-linecap:round;opacity:.95}
+  .nl-card .j{margin-top:14px;padding:11px 14px;border-radius:12px;background:#18233a;border:1px solid #2a3852;font-size:13px;font-style:italic;color:#9fb0cc}
+  .nl-card .sec{margin-top:16px;padding-top:14px;border-top:1px solid #1d2a42}
+  .nl-card .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:800}
+  .nl-card .sh.g{color:#10d99a}.nl-card .sh.b{color:#4f8df7}
+  .nl-card .bdg{font-size:11px;letter-spacing:.14em;border:1px solid rgba(16,217,154,.4);background:rgba(16,217,154,.1);color:#10d99a;border-radius:8px;padding:4px 10px}
+  .nl-card .pv{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  .nl-card .pv span{background:#18233a;border:1px solid #2a3852;border-radius:12px;padding:8px 14px;font-size:14px;color:#9fb0cc}
+  .nl-card .pv span b{color:#fff;font-size:20px;margin-left:6px}.nl-card .pv span.r b{color:#10d99a}
+  .nl-card .nn{margin-top:12px;font-size:13px;color:#7d8fae}
+  .nl-card .ab{margin-top:12px;padding:12px 14px;border-radius:12px;background:#141e33;border:1px dashed #243250;font-size:13px;font-style:italic;color:#6d7fa0;line-height:1.5}
+  .nl-card .ab.has{font-style:normal;color:#e9c46a;border-style:solid;border-color:rgba(233,196,106,.35);background:rgba(233,196,106,.07)}
+  .nl-q{border:1px solid var(--edge);border-radius:16px;padding:14px;background:rgba(var(--w-rgb),.04);transition:border-color .2s,box-shadow .2s}
+  .nl-q.act{border-color:rgba(var(--c-rgb),.6);box-shadow:0 0 0 3px rgba(var(--c-rgb),.12)}
+  .nl-q h3{margin:0;font:700 16px var(--display);color:var(--text)}.nl-q p{margin:3px 0 12px;font-size:12px;color:var(--dim)}
+  .nl-sc{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .nl-sc button{appearance:none;position:relative;border:1px solid var(--edge);background:rgba(var(--w-rgb),.05);color:var(--text);border-radius:14px;min-height:58px;font:800 22px var(--display);cursor:pointer;overflow:hidden;transition:transform .12s,background .15s,border-color .15s}
+  .nl-sc button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--cc)}
+  .nl-sc button:hover{transform:translateY(-2px)}.nl-sc button:active{transform:scale(.96)}
+  .nl-sc button.on{background:var(--cc);border-color:var(--cc);color:#fff;box-shadow:0 8px 20px -8px var(--cc)}
+  .nl-sc button.on::after{background:rgba(255,255,255,.55)}
+  .nl-sc button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .nl-sc button:nth-child(1){--cc:#ef4565}.nl-sc button:nth-child(2){--cc:#f59e42}.nl-sc button:nth-child(3){--cc:#d4a60a}.nl-sc button:nth-child(4){--cc:#14b8a6}.nl-sc button:nth-child(5){--cc:#3b5bdb}
+  .nl-nav{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .nl-nav select{flex:1;min-width:0}
+  .nl-b{appearance:none;border:1px solid var(--edge);background:rgba(var(--w-rgb),.05);color:var(--text);border-radius:12px;min-height:44px;padding:0 14px;font:600 14px var(--display);cursor:pointer;white-space:nowrap}
+  .nl-b:disabled{opacity:.4;cursor:default}
+  .nl-pos{text-align:center;font-size:13px;color:var(--dim);margin-top:-2px}
+  .nl-go{width:100% !important;min-height:52px !important;font-size:16px !important}
+  .nl-go:disabled{opacity:.45;cursor:default}
+  .nl-rs{text-align:center}.nl-link{appearance:none;border:0;background:none;color:var(--dim);text-decoration:underline;font:500 13px var(--body,inherit);cursor:pointer}
+  .nl-closed{border:1px solid rgba(245,158,66,.5);background:rgba(245,158,66,.1);color:#f5b46a;border-radius:12px;padding:10px 14px;font-size:13px}
+  .nl-h{margin:0;font:700 20px var(--display);color:var(--text)}
+  .nl-sum{font-size:13px;color:var(--dim)}.nl-sum b{color:var(--text)}
+  .nl-act{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.nl-act .btn{flex:1 1 160px}
+  #nlRB tr.miss td{color:#ff8da1}#nlRB td.nm{cursor:pointer}
+  #nlRB .pill{display:inline-block;min-width:26px;text-align:center;border-radius:8px;padding:2px 6px;font:700 13px var(--display);color:#fff}
+  .p1{background:#ef4565}.p2{background:#f59e42}.p3{background:#d4a60a}.p4{background:#14b8a6}.p5{background:#3b5bdb}
+  .nl-res{margin-top:6px;font-size:13px;color:var(--text)}.nl-res li{color:#ff8da1}
 </style>
 </head>
 <body>
@@ -960,7 +1013,30 @@
       </div>
     </div></section>
     <section class="view list" id="viewIn" aria-label="Input Nilai"><div class="spk">
-      <div class="spk-empty">Input Nilai: form masih kosong. Isinya akan ditambahkan setelah spreadsheet siap.<br><span id="inEmp"></span></div>
+      <div class="nl" id="nl">
+        <div class="nl-top" id="nlTop" hidden>
+          <div><div class="nl-lbl">Periode</div><b id="nlPer"></b></div>
+          <label class="nl-as" id="nlAsW" hidden><span class="nl-lbl">Menilai sebagai</span><select id="nlAs" autocomplete="off"></select></label>
+          <div class="nl-grp"><div class="nl-lbl">Grup</div><b id="nlGrp"></b></div>
+        </div>
+        <div class="spk-empty" id="nlSt">Memuat daftar karyawan...</div>
+        <div class="nl-closed" id="nlClosed" hidden></div>
+        <div id="nlForm" hidden>
+          <div class="nl-card" id="nlWho"></div>
+          <div class="nl-q" id="nlQ1"><h3>Kualitas (Nilai 1)</h3><p>Skala penilaian 1 (Kurang) sampai 5 (Istimewa)</p><div class="nl-sc" data-q="1"></div></div>
+          <div class="nl-q" id="nlQ2"><h3>Kuantitas (Nilai 2)</h3><p>Skala penilaian 1 (Kurang) sampai 5 (Istimewa)</p><div class="nl-sc" data-q="2"></div></div>
+          <div class="nl-nav"><button type="button" class="nl-b" id="nlPrev">Sebelumnya</button><select id="nlJump" aria-label="Lompat ke karyawan"></select><button type="button" class="nl-b" id="nlNext">Berikutnya</button></div>
+          <div class="nl-pos" id="nlPos"></div>
+          <button type="button" class="btn nl-go" id="nlReview">Tinjau nilai</button>
+          <div class="nl-rs"><button type="button" class="nl-link" id="nlReset">Reset draf</button></div>
+        </div>
+        <div id="nlRev" hidden>
+          <h2 class="nl-h">Tinjau nilai</h2>
+          <div class="nl-sum" id="nlSum"></div>
+          <div class="table-wrap" style="max-height:52vh"><table><thead><tr><th>#</th><th>Nama</th><th>Kualitas</th><th>Kuantitas</th><th>Skor</th><th></th></tr></thead><tbody id="nlRB"></tbody></table></div>
+          <div class="nl-act"><button type="button" class="btn ghost" id="nlBack">Kembali menilai</button><button type="button" class="btn" id="nlSave">Simpan ke spreadsheet</button></div>
+        </div>
+      </div>
     </div></section>
     <section class="view list" id="viewHr" aria-label="HRMS"><div class="spk">
       <div class="spk-sub" role="tablist" aria-label="Sub tab HRMS">
@@ -1143,11 +1219,104 @@
     $$('.tabbar .tab[data-view]').forEach(function (t) { var on = t.getAttribute('data-view') === v; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
   }
   $$('.tabbar .tab[data-view]').forEach(function (t) { t.addEventListener('click', function () { spkShowView(t.getAttribute('data-view')); if (t.getAttribute('data-view') === 'hr') empLoad(false); if (t.getAttribute('data-view') === 'in') inLoad(); }); });
-  function inLoad() {   // hanya karyawan Aktif (bukan Non Aktif) sesuai role yang bisa dinilai
-    if (!SPK.token) return;
-    gs('spkNilaiKaryawan', SPK.token).then(function (r) { $('#inEmp').textContent = (r.rows || []).length + ' karyawan aktif bisa dinilai.'; })
-      .catch(function (e) { if (!spkExpired(e)) $('#inEmp').textContent = errMsg(e); });
+  /* ---------- Input Nilai: Kualitas (Nilai 1) + Kuantitas (Nilai 2), skor 1-5 ---------- */
+  var NL = { form: null, asRole: '', i: 0, sc: {}, busy: false };   // sc: { kunciNoReg: [n1, n2] }
+  var NLB = ['', 'Kurang', 'Cukup', 'Baik', 'Sangat baik', 'Istimewa'];
+  function nlDraftKey() { return 'nilai:' + (NL.form ? NL.form.group : '') + ':' + (NL.form ? NL.form.period.readable : ''); }
+  function nlDraftSave() {
+    if (!NL.form || !SPK.name) return;
+    var all = dAll(), me = all[dUser()] || {}, o = {};
+    Object.keys(NL.sc).forEach(function (k) { if (NL.sc[k][0] || NL.sc[k][1]) o[k] = NL.sc[k]; });
+    me[nlDraftKey()] = o; all[dUser()] = me; lsSet(DKEY, JSON.stringify(all));
   }
+  function nlTotal() { return NL.form.employees.length; }
+  function nlDone() { return NL.form.employees.filter(function (e) { var s = NL.sc[e.key]; return s && s[0] && s[1]; }).length; }
+  function nlDraw() {
+    var f = NL.form, e = f.employees[NL.i], s = NL.sc[e.key] || [0, 0], pv = f.prev[e.key], edit = f.canEdit;
+    var has = pv && pv.n1 && pv.n2;
+    var pr = '<div class="sec"><div class="sh g"><span>Periode bulan kemarin (' + esc(f.prevPeriod) + '):</span>' + (has ? '<span class="bdg">Tersedia otomatis</span>' : '') + '</div>' +
+      (has ? '<div class="pv"><span>Nilai 1: <b>' + pv.n1 + '</b></span><span>Nilai 2: <b>' + pv.n2 + '</b></span><span class="r">Rerata: <b>' + ((pv.n1 + pv.n2) / 2).toFixed(1) + '</b></span></div>' : '<div class="nn">Belum ada nilai bulan kemarin.</div>') + '</div>';
+    var ab = f.absensi && f.absensi[e.key], abh;
+    if (!f.absensiOn) abh = '<div class="ab">Data absensi belum terhubung ke spreadsheet.</div>';
+    else if (ab && ab.length) abh = '<div class="ab has">' + ab.map(esc).join('<br>') + '</div>';
+    else abh = '<div class="ab">Tidak ada catatan ketidakhadiran (Cuti, Sakit, Izin, Dispen, LP) pada bulan kemarin.</div>';
+    pr += '<div class="sec"><div class="sh b"><span>Absensi bulan kemarin (' + esc(f.prevPeriod) + '):</span></div>' + abh + '</div>';
+    $('#nlWho').innerHTML = '<svg class="ico" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="15" r="10"/><path d="M8 46c0-9 8-14 18-14s18 5 18 14"/></svg><div class="lb">Operator aktif dinilai</div><h2>' + esc(e.nama) + '</h2><div class="m">' + (e.id ? '<span class="chip">' + esc(e.id) + '</span><i>|</i>' : '') + '<span>No. Reg: <b>' + esc(e.noReg) + '</b></span><i>|</i><span>Grup: <b class="g">' + esc(f.group) + '</b></span></div>' + (e.jab ? '<div class="j">Jab: ' + esc(e.jab) + '</div>' : '') + pr;
+    [1, 2].forEach(function (q) {
+      var box = $('#nlQ' + q + ' .nl-sc'); box.innerHTML = [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-n="' + n + '" aria-label="' + n + ' ' + NLB[n] + '" title="' + NLB[n] + '"' + (s[q - 1] === n ? ' class="on"' : '') + (edit ? '' : ' disabled') + '>' + n + '</button>'; }).join('');
+    });
+    $('#nlQ1').classList.toggle('act', !s[0]); $('#nlQ2').classList.toggle('act', !!s[0] && !s[1]);
+    $('#nlPos').textContent = (NL.i + 1) + ' / ' + nlTotal();
+    $('#nlPrev').disabled = NL.i === 0; $('#nlNext').disabled = NL.i === nlTotal() - 1;
+    $('#nlJump').value = String(NL.i);
+    var d = nlDone(); $('#nlReview').textContent = 'Tinjau nilai (' + d + ' dari ' + nlTotal() + ')'; $('#nlReview').disabled = d === 0;
+  }
+  function nlJumpFill() {
+    $('#nlJump').innerHTML = NL.form.employees.map(function (e, i) { var s = NL.sc[e.key]; return '<option value="' + i + '">' + (s && s[0] && s[1] ? '✓ ' : '') + esc(e.nama) + '</option>'; }).join('');
+  }
+  function nlGo(i) { NL.i = Math.max(0, Math.min(nlTotal() - 1, i)); nlJumpFill(); nlDraw(); }
+  function nlRender() {
+    var f = NL.form; $('#nlTop').hidden = false; $('#nlPer').textContent = f.period.readable; $('#nlGrp').textContent = f.group;
+    $('#nlAsW').hidden = !f.admin;
+    if (f.admin) { $('#nlAs').innerHTML = f.roles.map(function (r) { return '<option value="' + esc(r) + '"' + (r === f.role ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join(''); }
+    var cl = $('#nlClosed'); cl.hidden = f.canEdit; if (!f.canEdit) cl.textContent = 'Input ditutup. Penilaian dibuka tanggal 15-25 setiap bulan (hari ini tanggal ' + f.period.day + '). Anda masih bisa melihat nilai yang sudah masuk.';
+    $('#nlRev').hidden = true;
+    if (!f.employees.length) { $('#nlForm').hidden = true; $('#nlSt').hidden = false; $('#nlSt').textContent = 'Belum ada karyawan aktif di grup ini (sheet Employe).'; return; }
+    $('#nlSt').hidden = true; $('#nlForm').hidden = false;
+    nlGo(Math.min(NL.i, nlTotal() - 1));
+  }
+  function nlLoad(asRole, keepIdx) {
+    if (!SPK.token || NL.busy) return;
+    NL.busy = true; $('#nlSt').hidden = false; $('#nlSt').textContent = 'Memuat daftar karyawan...'; $('#nlForm').hidden = true; $('#nlRev').hidden = true;
+    gs('spkNilaiForm', SPK.token, asRole || '').then(function (f) {
+      NL.form = f; NL.asRole = f.role; if (!keepIdx) NL.i = 0;
+      NL.sc = {}; Object.keys(f.saved || {}).forEach(function (k) { var v = f.saved[k]; if (v.n1 && v.n2) NL.sc[k] = [v.n1, v.n2]; });   // nilai yang sudah tersimpan
+      var dr = (dAll()[dUser()] || {})[nlDraftKey()] || {}; Object.keys(dr).forEach(function (k) { NL.sc[k] = dr[k]; });   // draf yang belum dikirim menimpa
+      nlRender();
+    }).catch(function (e) { if (!spkExpired(e)) { $('#nlSt').hidden = false; $('#nlSt').textContent = 'Gagal memuat: ' + errMsg(e); } })
+      .then(function () { NL.busy = false; });
+  }
+  function inLoad() { if (!NL.form) nlLoad(''); }
+  $('#nlAs').addEventListener('change', function () { NL.form = null; nlLoad(this.value); });
+  $('#nlForm').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.nl-sc button') : null; if (!b || b.disabled) return;
+    var q = +b.parentNode.getAttribute('data-q'), n = +b.getAttribute('data-n'), em = NL.form.employees[NL.i], s = NL.sc[em.key] || [0, 0];
+    s[q - 1] = n; NL.sc[em.key] = s; nlDraftSave(); nlJumpFill(); nlDraw();
+    if (s[0] && s[1] && NL.i < nlTotal() - 1) setTimeout(function () { if (NL.form.employees[NL.i] === em) nlGo(NL.i + 1); }, 320);   // lanjut otomatis setelah kedua nilai terisi
+  });
+  $('#nlPrev').addEventListener('click', function () { nlGo(NL.i - 1); });
+  $('#nlNext').addEventListener('click', function () { nlGo(NL.i + 1); });
+  $('#nlJump').addEventListener('change', function () { nlGo(+this.value); });
+  $('#nlReset').addEventListener('click', function () {
+    if (!window.confirm('Reset draf? Nilai yang belum disimpan ke spreadsheet akan dihapus.')) return;
+    var all = dAll(), me = all[dUser()] || {}; delete me[nlDraftKey()]; all[dUser()] = me; lsSet(DKEY, JSON.stringify(all));
+    NL.sc = {}; Object.keys(NL.form.saved || {}).forEach(function (k) { var v = NL.form.saved[k]; if (v.n1 && v.n2) NL.sc[k] = [v.n1, v.n2]; });
+    nlGo(0); toast('Draf direset.', 'ok', 2000);
+  });
+  function nlReviewDraw() {
+    var f = NL.form, d = nlDone(), n = nlTotal();
+    $('#nlSum').innerHTML = '<b>' + d + '</b> dari <b>' + n + '</b> karyawan sudah dinilai lengkap' + (n - d ? ' · <span style="color:#ff8da1">' + (n - d) + ' belum lengkap (tidak ikut disimpan)</span>' : '') + '.';
+    $('#nlRB').innerHTML = f.employees.map(function (e, i) {
+      var s = NL.sc[e.key] || [0, 0], ok = s[0] && s[1], pl = function (v) { return v ? '<span class="pill p' + v + '">' + v + '</span>' : '-'; };
+      return '<tr' + (ok ? '' : ' class="miss"') + '><td>' + (i + 1) + '</td><td class="nm" data-g="' + i + '">' + esc(e.nama) + '</td><td>' + pl(s[0]) + '</td><td>' + pl(s[1]) + '</td><td>' + (ok ? s[0] + s[1] : '-') + '</td><td>' + (ok ? '' : 'Belum lengkap') + '</td></tr>';
+    }).join('');
+    $('#nlSave').disabled = !f.canEdit || !d;
+  }
+  $('#nlReview').addEventListener('click', function () { nlReviewDraw(); $('#nlForm').hidden = true; $('#nlRev').hidden = false; });
+  $('#nlBack').addEventListener('click', function () { $('#nlRev').hidden = true; $('#nlForm').hidden = false; });
+  $('#nlRB').addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('[data-g]') : null; if (t) { $('#nlRev').hidden = true; $('#nlForm').hidden = false; nlGo(+t.getAttribute('data-g')); } });
+  $('#nlSave').addEventListener('click', function () {
+    var f = NL.form, recs = f.employees.filter(function (e) { var s = NL.sc[e.key]; return s && s[0] && s[1]; }).map(function (e) { return { noReg: e.noReg, nil1: NL.sc[e.key][0], nil2: NL.sc[e.key][1] }; });
+    if (!recs.length) return;
+    var b = $('#nlSave'); b.disabled = true; b.classList.add('load');
+    gs('spkNilaiSave', SPK.token, NL.asRole, recs).then(function (r) {
+      var res = r.results || [], bad = res.filter(function (x) { return x.status === 'error'; }), ok = res.length - bad.length;
+      if (bad.length) { $('#nlSum').innerHTML += '<ul class="nl-res">' + bad.map(function (x) { return '<li>' + esc(x.noReg) + ': ' + esc(x.msg) + '</li>'; }).join('') + '</ul>'; toast(ok + ' tersimpan, ' + bad.length + ' gagal.', 'warn', 5000); }
+      else toast(ok + ' nilai tersimpan ke spreadsheet.', 'ok', 3000);
+      if (ok) { var all = dAll(), me = all[dUser()] || {}; delete me[nlDraftKey()]; all[dUser()] = me; lsSet(DKEY, JSON.stringify(all)); }
+      if (!bad.length) { NL.form = null; nlLoad(NL.asRole, true); } else { b.disabled = false; }
+    }).catch(function (e) { b.disabled = false; if (!spkExpired(e)) toast(errMsg(e), 'err', 7000); }).then(function () { b.classList.remove('load'); });
+  });
   function hrShow(k) {
     $$('.spk-sub button').forEach(function (b) { var on = b.getAttribute('data-hr') === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     $$('[data-hrp]').forEach(function (p) { p.hidden = p.getAttribute('data-hrp') !== k; });
@@ -1158,7 +1327,7 @@
     $('#spkApp').classList.toggle('nolog', !on);
     $('#subtitle').textContent = on ? 'SPK · ' + u + (role ? ' (' + role + ')' : '') : 'SPK';
     $$('.tabbar .tab[data-auth]').forEach(function (t) { t.hidden = !on; });
-    if (!on) { spkShowView('login'); EMP.loaded = false; }
+    if (!on) { spkShowView('login'); EMP.loaded = false; if (typeof NL !== 'undefined') NL.form = null; }
     try { if (on) { sessionStorage.setItem('wipyd_spk_user', u); sessionStorage.setItem('wipyd_spk_tok', SPK.token); } else { sessionStorage.removeItem('wipyd_spk_user'); sessionStorage.removeItem('wipyd_spk_tok'); } } catch (e) { /* abaikan */ }
   }
   function spkExpired(e) { var m = errMsg(e); if (/Sesi login habis/.test(m)) { spkSession(''); toast(m, 'warn', 5000); return true; } return false; }
@@ -1169,7 +1338,7 @@
     if (!u || !p) { shake(); $(!u ? '#spkUser' : '#spkPass').focus(); toast('User dan password wajib diisi.', 'warn'); return; }
     var go = $('#spkGo'); go.classList.add('load'); go.disabled = true;
     gs('spkLogin', u, p).then(function (r) {
-      $('#spkPass').value = ''; spkSession(r.name, r.token, r.role); spkDraftLoad(); spkShowView('in'); inLoad();
+      $('#spkPass').value = ''; spkSession(r.name, r.token, r.role); spkDraftLoad(); spkShowView('in'); NL.form = null; inLoad();
     }).catch(function (er) { shake(); toast(errMsg(er), 'err', 5000); $('#spkPass').select(); })
       .then(function () { go.classList.remove('load'); go.disabled = false; });
   });
