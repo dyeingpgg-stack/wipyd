@@ -174,6 +174,7 @@ const API_FUNCS = {
   spkLogout: function (a) { return spkLogout(a[0]); },
   spkEmploye: function (a) { return spkEmploye(a[0]); },
   spkNilaiKaryawan: function (a) { return spkNilaiKaryawan(a[0]); },
+  spkTabel: function (a) { return spkTabel(a[0], a[1]); },
   spkNilaiForm: function (a) { return spkNilaiForm(a[0], a[1]); },
   spkNilaiSave: function (a) { return spkNilaiSave(a[0], a[1], a[2]); },
   spkEmpAdd: function (a) { return spkEmpAdd(a[0], a[1]); },
@@ -4055,6 +4056,32 @@ function spkNilaiSave(token, asRole, records) {
   } finally { lock.releaseLock(); }
 }
 
+// ===== HRMS: sub tab Penilaian dan Absensi (membaca sheet "Penilaian" dan "Absensi", hanya baca) =====
+// Admin: semua baris. Role lain: hanya baris karyawan di grupnya (dicocokkan lewat kolom NO.REG, atau kolom Role/Grup bila tidak ada NO.REG).
+function spkTabel(token, sheetName) {
+  const ses = spkCek_(token);
+  if (['Penilaian', 'Absensi'].indexOf(sheetName) < 0) throw new Error('Sheet tidak dikenal.');
+  if (!ses.key) throw new Error('Role akun ini kosong di sheet "User". Hubungi admin.');
+  const v = spkSheet_(sheetName).getDataRange().getDisplayValues();
+  if (!v.length) return { headers: [], rows: [], admin: !!ses.admin };
+  let n = v[0].length;
+  while (n > 0 && !str_(v[0][n - 1]).trim()) n--;
+  const hn = v[0].slice(0, n).map(spkNorm_), headers = v[0].slice(0, n).map(function (x) { return str_(x).trim(); });
+  let rows = v.slice(1).map(function (r) { return r.slice(0, n); }).filter(function (r) { return r.some(function (c) { return str_(c).trim(); }); });
+  if (!ses.admin) {
+    const iReg = hn.findIndex(function (x) { return /^no\.?\s?reg$/.test(x); });
+    const iRole = hn.findIndex(function (x) { return /^(role|roles|grup|group)$/.test(x); });
+    if (iReg >= 0) {
+      const ok = {}; spkNilaiEmp_(ses.key).forEach(function (e) { ok[spkReg_(e.noReg)] = 1; });
+      rows = rows.filter(function (r) { return ok[spkReg_(r[iReg])]; });
+    } else if (iRole >= 0) {
+      const sh = SPK_ROLE_SHEET[ses.key] || '';
+      rows = rows.filter(function (r) { const c = spkKey_(r[iRole]); return c === ses.key || (sh && c === sh.toLowerCase()); });
+    } else throw new Error('Sheet ' + sheetName + ' tidak punya kolom NO.REG atau Role/Grup, jadi data tidak bisa dibatasi per role.');
+  }
+  return { headers: headers, rows: rows, admin: !!ses.admin };
+}
+
 // Diagnosa SPK: jalankan dari editor Apps Script (pilih diagnosaSpk > Run), lalu buka Execution log dan kirim hasilnya.
 // Menampilkan nama sheet, judul kolom, kolom yang dikenali, role tiap akun (password disamarkan), dan jumlah karyawan per grup.
 function diagnosaSpk() {
@@ -4077,4 +4104,8 @@ function diagnosaSpk() {
     for (let r = 1; r < se.length; r++) { if (!se[r].some(function (x) { return str_(x).trim(); })) continue; const k = '"' + str_(se[r][iR]).trim() + '"'; cnt[k] = (cnt[k] || 0) + 1; }
     Object.keys(cnt).forEach(function (k) { Logger.log('  isi Role ' + k + ': ' + cnt[k] + ' karyawan'); });
   }
+  ['Penilaian', 'Absensi'].forEach(function (nm) {
+    try { const d = spkSheet_(nm).getDataRange().getDisplayValues(); Logger.log(nm.toUpperCase() + ' judul: ' + JSON.stringify(d[0]) + ' | ' + (d.length - 1) + ' baris | contoh baris 2: ' + JSON.stringify(d[1] || [])); }
+    catch (e) { Logger.log(nm.toUpperCase() + ': ' + e.message); }
+  });
 }

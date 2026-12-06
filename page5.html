@@ -1049,8 +1049,16 @@
         <div class="spk-empty" id="empSt">Memuat data...</div>
         <div class="table-wrap hidden" id="empW" style="max-height:62vh"><table><thead><tr id="empH"></tr></thead><tbody id="empB"></tbody></table></div>
       </div>
-      <div class="spk-empty" id="hrNil" data-hrp="nil" hidden>Penilaian: masih kosong. Data penilaian akan ditambahkan nanti.</div>
-      <div class="spk-empty" id="hrAbs" data-hrp="abs" hidden>Absensi: masih kosong. Data absensi akan ditambahkan nanti.</div>
+      <div id="hrNil" data-hrp="nil" hidden>
+        <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="nilQ" placeholder="Cari penilaian..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="nilN"></span><button type="button" class="btn ghost" id="nilRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
+        <div class="spk-empty" id="nilSt">Memuat data...</div>
+        <div class="table-wrap hidden" id="nilW" style="max-height:62vh"><table><thead><tr id="nilH"></tr></thead><tbody id="nilB"></tbody></table></div>
+      </div>
+      <div id="hrAbs" data-hrp="abs" hidden>
+        <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="absQ" placeholder="Cari absensi..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="absN"></span><button type="button" class="btn ghost" id="absRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
+        <div class="spk-empty" id="absSt">Memuat data...</div>
+        <div class="table-wrap hidden" id="absW" style="max-height:62vh"><table><thead><tr id="absH"></tr></thead><tbody id="absB"></tbody></table></div>
+      </div>
     </div></section>
   </main>
 
@@ -1218,7 +1226,7 @@
     $$('main .view').forEach(function (x) { x.classList.toggle('active', x.id === (v === 'hr' ? 'viewHr' : v === 'in' ? 'viewIn' : 'viewLogin')); });
     $$('.tabbar .tab[data-view]').forEach(function (t) { var on = t.getAttribute('data-view') === v; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
   }
-  $$('.tabbar .tab[data-view]').forEach(function (t) { t.addEventListener('click', function () { spkShowView(t.getAttribute('data-view')); if (t.getAttribute('data-view') === 'hr') empLoad(false); if (t.getAttribute('data-view') === 'in') inLoad(); }); });
+  $$('.tabbar .tab[data-view]').forEach(function (t) { t.addEventListener('click', function () { spkShowView(t.getAttribute('data-view')); if (t.getAttribute('data-view') === 'hr') { var ab = $('.spk-sub button.on'); hrLoad(ab ? ab.getAttribute('data-hr') : 'emp'); } if (t.getAttribute('data-view') === 'in') inLoad(); }); });
   /* ---------- Input Nilai: Kualitas (Nilai 1) + Kuantitas (Nilai 2), skor 1-5 ---------- */
   var NL = { form: null, asRole: '', i: 0, sc: {}, busy: false };   // sc: { kunciNoReg: [n1, n2] }
   var NLB = ['', 'Kurang', 'Cukup', 'Baik', 'Sangat baik', 'Istimewa'];
@@ -1317,17 +1325,42 @@
       if (!bad.length) { NL.form = null; nlLoad(NL.asRole, true); } else { b.disabled = false; }
     }).catch(function (e) { b.disabled = false; if (!spkExpired(e)) toast(errMsg(e), 'err', 7000); }).then(function () { b.classList.remove('load'); });
   });
+  /* ---------- HRMS > Penilaian dan Absensi (baca sheet "Penilaian" / "Absensi") ---------- */
+  var TBL = { nil: { sheet: 'Penilaian', loaded: false, busy: false, h: [], rows: [] }, abs: { sheet: 'Absensi', loaded: false, busy: false, h: [], rows: [] } };
+  var TBL_MAX = 1500;
+  function tblDraw(p) {
+    var T = TBL[p], q = nq($('#' + p + 'Q').value.trim()), rows = q ? T.rows.filter(function (r) { return nq(r.join(' ')).indexOf(q) >= 0; }) : T.rows;
+    var shown = rows.slice(0, TBL_MAX);
+    $('#' + p + 'N').textContent = rows.length + ' dari ' + T.rows.length + ' baris' + (rows.length > TBL_MAX ? ' (tampil ' + TBL_MAX + ' pertama, gunakan pencarian)' : '');
+    $('#' + p + 'H').innerHTML = T.h.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('');
+    $('#' + p + 'B').innerHTML = shown.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('');
+    $('#' + p + 'W').classList.toggle('hidden', !shown.length);
+    $('#' + p + 'St').hidden = !!shown.length; $('#' + p + 'St').textContent = T.rows.length ? 'Tidak ada data yang cocok.' : 'Sheet ' + T.sheet + ' masih kosong atau belum ada data untuk grup Anda.';
+  }
+  function tblLoad(p, force) {
+    var T = TBL[p]; if (!SPK.token || T.busy || (T.loaded && !force)) return;
+    T.busy = true; $('#' + p + 'St').hidden = false; $('#' + p + 'St').textContent = 'Memuat data...'; $('#' + p + 'W').classList.add('hidden');
+    gs('spkTabel', SPK.token, T.sheet).then(function (r) { T.h = r.headers || []; T.rows = r.rows || []; T.loaded = true; tblDraw(p); })
+      .catch(function (e) { if (!spkExpired(e)) { $('#' + p + 'St').hidden = false; $('#' + p + 'St').textContent = 'Gagal memuat: ' + errMsg(e); } })
+      .then(function () { T.busy = false; });
+  }
+  ['nil', 'abs'].forEach(function (p) {
+    $('#' + p + 'Q').addEventListener('input', function () { if (TBL[p].loaded) tblDraw(p); });
+    $('#' + p + 'Re').addEventListener('click', function () { tblLoad(p, true); });
+  });
+  function hrLoad(k) { if (k === 'emp') empLoad(false); else tblLoad(k, false); }
+
   function hrShow(k) {
     $$('.spk-sub button').forEach(function (b) { var on = b.getAttribute('data-hr') === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     $$('[data-hrp]').forEach(function (p) { p.hidden = p.getAttribute('data-hrp') !== k; });
   }
-  $$('.spk-sub button').forEach(function (b) { b.addEventListener('click', function () { hrShow(b.getAttribute('data-hr')); if (b.getAttribute('data-hr') === 'emp') empLoad(false); }); });
+  $$('.spk-sub button').forEach(function (b) { b.addEventListener('click', function () { hrShow(b.getAttribute('data-hr')); hrLoad(b.getAttribute('data-hr')); }); });
   function spkSession(u, tok, role) {
     var on = !!u; SPK.name = u || ''; SPK.role = on ? (role || '') : ''; SPK.token = on ? (tok || '') : '';
     $('#spkApp').classList.toggle('nolog', !on);
     $('#subtitle').textContent = on ? 'SPK · ' + u + (role ? ' (' + role + ')' : '') : 'SPK';
     $$('.tabbar .tab[data-auth]').forEach(function (t) { t.hidden = !on; });
-    if (!on) { spkShowView('login'); EMP.loaded = false; if (typeof NL !== 'undefined') NL.form = null; }
+    if (!on) { spkShowView('login'); EMP.loaded = false; TBL.nil.loaded = false; TBL.abs.loaded = false; if (typeof NL !== 'undefined') NL.form = null; }
     try { if (on) { sessionStorage.setItem('wipyd_spk_user', u); sessionStorage.setItem('wipyd_spk_tok', SPK.token); } else { sessionStorage.removeItem('wipyd_spk_user'); sessionStorage.removeItem('wipyd_spk_tok'); } } catch (e) { /* abaikan */ }
   }
   function spkExpired(e) { var m = errMsg(e); if (/Sesi login habis/.test(m)) { spkSession(''); toast(m, 'warn', 5000); return true; } return false; }
