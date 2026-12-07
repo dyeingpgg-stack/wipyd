@@ -289,6 +289,7 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
   .msub{display:flex;gap:4px;padding:3px;border:1px solid var(--edge);border-radius:14px;background:rgba(var(--w-rgb),.04);align-self:flex-start;max-width:100%;overflow-x:auto;margin-bottom:10px;width:fit-content}
   .msub button{appearance:none;border:1px solid transparent;background:transparent;color:var(--soft);font:600 14px/1 var(--body);padding:0 16px;min-height:40px;border-radius:11px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
   .msub button.on{color:var(--cyan);background:rgba(var(--c-rgb),.14);border-color:rgba(var(--c-rgb),.4)}
+  .tab .bdg.wipb{background:var(--cyan);color:#041018}
   .msbadge{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:#ef4565;color:#fff;font:700 11px var(--body);text-align:center}
   .stats.s3{grid-template-columns:repeat(2,1fr)}
   @media(min-width:600px){.stats.s3{grid-template-columns:repeat(3,1fr)}}
@@ -1223,7 +1224,7 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
         <button type="button" class="btn-today active" id="missToday">Hari ini</button>
       </div>
       <div class="msub" role="tablist" aria-label="Jenis daftar Outstanding">
-        <button type="button" class="on" data-ms="a" role="tab" aria-selected="true">Outstanding</button>
+        <button type="button" class="on" data-ms="a" role="tab" aria-selected="true">Outstanding <span class="msbadge" id="msOutN" hidden></span></button>
         <button type="button" data-ms="b" role="tab" aria-selected="false">Lewat batas <span class="msbadge" id="msLewatN" hidden></span></button>
       </div>
       <div id="missA">
@@ -1315,7 +1316,7 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
     </button>
     <button type="button" class="tab" id="tabData" data-view="data" aria-selected="false">
       <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
-      WIP
+      WIP<span class="bdg wipb" id="wipBadge" hidden></span>
     </button>
     <button type="button" class="tab admin-only" id="tabMiss" data-view="miss" aria-selected="false">
       <svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
@@ -3790,8 +3791,11 @@ var Code128 = (function () {
   // Notifikasi: angka merah di tab Outstanding (hanya untuk pemeriksaan tanggal hari ini) + pemberitahuan sekali per pembukaan aplikasi
   function setMissBadge(d) {
     var b = $('#missBadge');
+    if (d && d.date === MS.date && !LB.data && !LB.loading && !LB.pre) { LB.pre = true; setTimeout(function () { loadLb(false); }, 1500); }
+    if (d && d.counts) { var s0 = $('#msOutN'), n0 = d.counts.missing || 0; s0.hidden = !n0; s0.textContent = n0 > 99 ? '99+' : String(n0); }
     if (!d || d.date !== todayStr()) return;
     var n = d.counts ? d.counts.missing : 0;
+    var so = $('#msOutN'); so.hidden = !n; so.textContent = n > 99 ? '99+' : String(n);
     b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n);
     var hb = $('#homeBadge'); if (hb) { hb.hidden = !n; hb.textContent = n > 99 ? '99+' : String(n); }
     if (n && !MS.notified) { MS.notified = true; toast(n + ' lot outstanding: pernah terdata tetapi belum terdata hari ini dan belum ada di sheet PACK. Lihat tab Outstanding.', 'warn', 8000); }
@@ -4750,8 +4754,15 @@ var Code128 = (function () {
   $('#dateToday').addEventListener('click', function () { setDate(todayStr()); });
 
   /* ---------- Isi tabel ---------- */
+  function setWipBadge() {
+    var b = $('#wipBadge');
+    if (state.date !== todayStr()) return;   // badge = inputan WIP hari ini saja; membuka tanggal lain tidak mengubahnya
+    var n = state.rows ? state.rows.length : 0;
+    b.hidden = !n; b.textContent = n > 999 ? '999+' : String(n);
+  }
   function renderRows() {
     renderResume();
+    setWipBadge();
     var q = nq(state.query.trim());
     var searching = !!(q && state.srows);   // ada kata kunci: pencarian menelusuri SEMUA tanggal (server: cariData)
     dupWithDate = searching;
