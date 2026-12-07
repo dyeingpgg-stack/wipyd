@@ -524,6 +524,7 @@ function lock_() {
 
 function unlock_(l) {
   if (l) { try { l.releaseLock(); } catch (e) { /* abaikan */ } }
+  listCacheDel_('cpm'); listCacheDel_('alk');   // setiap penulisan data membuat peta turunan tab Data dibaca ulang
 }
 /* Kunci KHUSUS pekerjaan latar yang lama (sinkron WOD/RPH, hitung Booking). Kunci skrip global (lock_) hanya dipegang sekejap untuk memasang tanda,
    bukan selama sinkron berjalan, jadi simpan input WIP / Plan / SOFT tidak lagi menunggu sinkron yang bisa berjalan 1 sampai 4 menit. */
@@ -826,6 +827,8 @@ function listCacheGet_(key) {
     return JSON.parse(s);
   } catch (e) { return null; }
 }
+
+function listCacheDel_(key) { try { CacheService.getScriptCache().remove(LIST_PREFIX + key + '_n'); } catch (e) { /* abaikan */ } }
 
 function listCachePut_(key, obj, ttl) {
   try {
@@ -2512,6 +2515,19 @@ function refMaps_() {
   return out;
 }
 
+// Peta turunan untuk tab Data disimpan di cache supaya getData tidak membaca banyak sheet (termasuk spreadsheet KIKCDB) di setiap panggilan.
+// cpm (Plan Harian x input) dan alk (Alokasi) dihapus otomatis tiap ada penulisan (unlock_); clpfresh (KIKCDB) kedaluwarsa sendiri.
+function cachedMap_(key, ttl, build) {
+  const hit = listCacheGet_(key);
+  if (hit && hit.m) return hit.m;
+  const m = build() || {};
+  listCachePut_(key, { m: m }, ttl);
+  return m;
+}
+function celupPlanMapC_() { return cachedMap_('cpm', 300, celupPlanMap_); }
+function alokasiValsC_() { return cachedMap_('alk', 300, function () { return readAlokasi_().vals || {}; }); }
+function clpFreshMapC_() { return cachedMap_('clpfresh', 600, clpFreshMap_); }
+
 function getData(dateStr) {
   try {
     const sheet = getJawabanSheet_(false);
@@ -2551,11 +2567,11 @@ function jawabanRows_(sheet, start, end, tz, keys, want) {
   const values = sheet.getRange(start, 1, end - start + 1, nCols).getDisplayValues();
   const tsRaw = sheet.getRange(start, 1, end - start + 1, 1).getValues();
   const refs = refMaps_();   // referensi per KIKC: Celup, lalu Plan
-  let cpm = {}; try { cpm = celupPlanMap_(); } catch (eCp) { cpm = {}; }   // tanggal Plan terbaru yang sudah disusul input data (kolom CELUP Plan)
+  let cpm = {}; try { cpm = celupPlanMapC_(); } catch (eCp) { cpm = {}; }   // tanggal Plan terbaru yang sudah disusul input data (kolom CELUP Plan)
   let packMap = {}, packDet = {}; try { const pmx = getPackMap_(false); packMap = pmx.map || {}; packDet = pmx.det || {}; } catch (ePk) { packMap = {}; }   // Tanggal Pack dari sheet PACK (kosong bila sheet tidak ada)
   let clpC = null;   // peta tab Celup menurut KIKC tanpa spasi/tanda baca (dibuat sekali)
   let clpF = null;   // peta CLP langsung dari sheet, dibuat hanya bila ada lot yang tanggalnya belum ketemu
-  let alk = {}; try { alk = readAlokasi_().vals || {}; } catch (eAl) { alk = {}; }
+  let alk = {}; try { alk = alokasiValsC_(); } catch (eAl) { alk = {}; }
   let supM = {}; try { supM = supplierMap_(); } catch (eSu) { supM = {}; }   // Supplier virtual menurut KIKC (sheet WOD)
   const kemarin = Utilities.formatDate(new Date(Date.now() - 86400000), tz, 'dd/MM/yyyy');   // TODAY()-1, dipakai untuk tanggal dari kolom Celup tab Plan
   const out = [];
@@ -2577,7 +2593,7 @@ function jawabanRows_(sheet, start, end, tz, keys, want) {
       shift: pick('shift', r[8]), grup: pick('grup', r[9]),
       // Tgl Celup: 1) tab Celup (KIKCDB) begitu lot itu sudah tercatat di sana, 2) bila belum / kosong: tanggal dari Plan (kolom CELUP Plan yang sudah disusul input; atau isi tanggal di sheet Plan = TODAY()-1),
       // 3) cadangan terakhir: tab Celup dibaca langsung dari sheet (tanpa cache daftar). Shift dan Grup: tab Celup, lalu Plan, lalu isian input di sheet Jawaban (tidak dikosongkan).
-      tglCelup: cl.tanggal || cpm[k] || ((pl.celup && !/sisa\s*order/i.test(pl.celup)) ? kemarin : '') || (k ? (clpF || (clpF = clpFreshMap_()))[compactKikc_(k)] || '' : ''),
+      tglCelup: cl.tanggal || cpm[k] || ((pl.celup && !/sisa\s*order/i.test(pl.celup)) ? kemarin : '') || (k ? (clpF || (clpF = clpFreshMapC_()))[compactKikc_(k)] || '' : ''),
       tglPack: packMap[k] || fmtDmy_(r[COL_PACK - 1], r[COL_PACK - 1], tz, false),
       packKg: packDet[k] ? packDet[k][1] : '', packN: packDet[k] ? packDet[k][2] : '', packTgl: packDet[k] ? packDet[k][3] : '', packCone: packDet[k] && packDet[k][4] ? packDet[k][4] : '',   // dari DETIL: kg terpacking, jumlah baris (karung), jumlah tanggal import
       shiftIn: r[8], grupIn: r[9], mesinIn: r[5],   // isian asli di sheet (dipakai form Ubah)

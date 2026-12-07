@@ -4721,25 +4721,48 @@ var Code128 = (function () {
   }
 
   var loadSeq = 0;   // hanya respons terbaru yang dipakai (aman saat tanggal diganti cepat-cepat)
-  function loadData() {
-    var my = ++loadSeq;
+  var DC_IDX = 'wipyd_dc_idx';
+  function dcKey(d) { return 'wipyd_dc_' + d; }
+  function dcSave(d, rows, total) {   // salinan terakhir per tanggal di HP (3 tanggal terbaru): tampil langsung saat server lambat
+    try {
+      var idx = []; try { idx = JSON.parse(lsGet(DC_IDX) || '[]') || []; } catch (e0) { idx = []; }
+      idx = idx.filter(function (x) { return x !== d; }); idx.unshift(d);
+      idx.slice(3).forEach(function (x) { lsDel(dcKey(x)); });
+      lsSet(DC_IDX, JSON.stringify(idx.slice(0, 3)));
+      lsSet(dcKey(d), JSON.stringify({ rows: rows, total: total, at: Date.now() }));
+    } catch (e) { /* penyimpanan penuh: abaikan */ }
+  }
+  function dcLoad(d) { try { var o = JSON.parse(lsGet(dcKey(d)) || 'null'); return o && Array.isArray(o.rows) ? o : null; } catch (e) { return null; } }
+  function loadData(tries) {
+    tries = tries || 0;
+    var my = ++loadSeq, day = state.date;
     var rb = $('#btnRefresh'); rb.classList.add('spin');
     renderFilters();
+    var shownCache = false;
+    if (!state.rows.length && !tries) {
+      var dc = dcLoad(day);
+      if (dc) { state.rows = dc.rows; state.total = dc.total || 0; shownCache = true; renderRows(); }   // tampil dulu salinan terakhir, lalu diperbarui dari server
+    }
     if (!state.rows.length) {
       setTableState('<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>');
-      setSummaryBlank('Memuat data ' + dateLabel(state.date).toLowerCase() + '...');
+      setSummaryBlank(tries ? 'Server lambat, mencoba lagi (' + tries + '/2)...' : 'Memuat data ' + dateLabel(state.date).toLowerCase() + '...');
     }
-    return gs('getData', state.date).then(function (r) {
+    return gs('getData', day).then(function (r) {
       if (my !== loadSeq) return;
       if (!r) throw new Error('Server tidak mengembalikan data.');
       if (r.error) throw new Error(r.error);
       state.rows = (r.data || []).slice().sort(function (a, b) { return b.rowIndex - a.rowIndex; });
       state.rows.forEach(function (x) { x.posisi = stripNum(x.posisi); x.qc = stripNum(x.qc); });
       state.total = r.total || 0;
+      dcSave(day, state.rows, state.total);
       renderRows();
       if (state.query.trim()) runDataSearch();   // hasil pencarian semua tanggal ikut diperbarui
     }).catch(function (e) {
       if (my !== loadSeq) return;
+      if (tries < 2 && /menghubungi server|terlalu lama|sedang sibuk|tidak membalas/i.test(errMsg(e))) {   // server lambat / sibuk: server biasanya sudah mengisi cache, ulangi otomatis
+        return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return my === loadSeq ? loadData(tries + 1) : null; });
+      }
+      if (state.rows.length) { toast('Gagal memperbarui, menampilkan data tersimpan. ' + errMsg(e), 'err', 6000); return; }
       setSummaryBlank('Data belum bisa dimuat.');
       setTableState('<div class="alert"><b>Data belum bisa dimuat.</b><br>' + esc(errMsg(e)) + '<br><button type="button" class="btn-sm" data-act="retry">Coba lagi</button></div>');
     }).then(function () {
@@ -5839,7 +5862,7 @@ var Code128 = (function () {
   });
   $('#searchBox').addEventListener('keydown', function (e) { if (e.key === 'Enter') { clearTimeout(sTimer); runDataSearch(); } });
   $('#tableState').addEventListener('click', function (e) {
-    if (e.target.closest('[data-act="retry"]')) loadData();
+    if (e.target.closest('[data-act="retry"]')) loadData(0);
   });
   $('#tbody').addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'); if (!b) return;
