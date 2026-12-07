@@ -187,6 +187,7 @@ const API_FUNCS = {
   setStatusLot: function (a) { return setStatusLot(a[0], a[1], a[2], a[3]); },
   getPlanTanggal: function () { return getPlanTanggal(); },
   getTerlewat: function (a) { return getTerlewat(a[0], a[1], a[2]); },
+  getTerlewatLewat: function (a) { return getTerlewatLewat(a[0], a[1], a[2]); },
   syncTanggalPack: function (a) { return syncTanggalPack(a[0]); },
   getMesinStop: function () { return { success: true, stop: readMesinStop_(), kap: MESIN_KAPASITAS, siklus: MESIN_SIKLUS }; },
   setMesinStop: function (a) { return setMesinStop(a[0], a[1], a[2]); }
@@ -1939,6 +1940,66 @@ function getTerlewat(iso, force, mode) {
     list.sort(function (a, b) { return (b.hari - a.hari) || (rank(a.posisi) - rank(b.posisi)) || a.kikc.localeCompare(b.kikc); });
     out.rows = list;
     out.counts.missing = list.length;
+    return out;
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+// Lot LEWAT BATAS: terakhir terdata lebih dari TERLEWAT_HARI hari sebelum tanggal iso (sudah keluar dari tab Outstanding), TIDAK pernah terdata lagi sesudahnya,
+// dan belum punya Tanggal Pack (sheet PACK / kolom P Jawaban / EX.<KIKC>). Penelusuran sampai LEWAT_MAKS_HARI hari ke belakang agar data lama tidak memenuhi daftar.
+const LEWAT_MAKS_HARI = 180;
+function getTerlewatLewat(iso, force, mode) {
+  try {
+    if (str_(mode) !== MODE_ADMIN && str_(mode) !== 'miss') return { error: 'Daftar ini hanya untuk mode Admin atau link yang membagikan tab Outstanding.' };
+    iso = planIsoOk_(iso);
+    const from = isoShift_(iso, -TERLEWAT_HARI), minKey = isoShift_(iso, -LEWAT_MAKS_HARI);
+    const out = { success: true, date: iso, batas: TERLEWAT_HARI, maks: LEWAT_MAKS_HARI, rows: [], warn: '', counts: { lots: 0, packed: 0, lewat: 0 } };
+    const sheet = getJawabanSheet_(false);
+    if (!sheet || sheet.getLastRow() < 2) return out;
+    const pack = getPackMap_(!!force);
+    if (pack.missing) out.warn = 'Sheet "' + SHEET_PACK + '" tidak ditemukan, jadi hanya kolom Tanggal Pack di sheet Jawaban yang dipakai.';
+    const tz = sheet.getParent().getSpreadsheetTimeZone(), last = sheet.getLastRow(), n = last - 1;
+    const tsCol = sheet.getRange(2, 1, n, 1).getValues(), kkCol = sheet.getRange(2, 3, n, 1).getDisplayValues();
+    const latest = {};   // KIKC -> { i: indeks baris terakhir, key: tanggal terakhir (yyyy-MM-dd) } sampai tanggal iso
+    for (let i = 0; i < n; i++) {
+      const key = dateKey_(tsCol[i][0], tz), k = normKikc_(kkCol[i][0]);
+      if (!key || !k || key > iso) continue;
+      if (!latest[k] || key >= latest[k].key) latest[k] = { i: i, key: key };
+    }
+    const cand = [];
+    Object.keys(latest).forEach(function (k) {
+      const L = latest[k];
+      if (L.key >= from || L.key < minKey) return;   // masih di jendela Outstanding, atau terlalu lama
+      out.counts.lots++;
+      const pd = pack.map[k] || (pack.ex && pack.ex[k]) || '', pdIso = pd ? planIso_(pd) : '';
+      if (pd && (!pdIso || pdIso <= iso)) { out.counts.packed++; return; }
+      cand.push(k);
+    });
+    if (!cand.length) return out;
+    let lo = n, hi = -1;
+    cand.forEach(function (k) { const i = latest[k].i; if (i < lo) lo = i; if (i > hi) hi = i; });
+    const nCols = Math.min(TOTAL_COLS, sheet.getMaxColumns());
+    const block = sheet.getRange(2 + lo, 1, hi - lo + 1, nCols).getDisplayValues();
+    const refs = refMaps_(), isoMs = Date.parse(iso + 'T00:00:00Z');
+    let supO = null;
+    const list = [];
+    cand.forEach(function (k) {
+      const L = latest[k], r = padRow_(block[L.i - lo], TOTAL_COLS);
+      if (!str_(r[1]).trim()) return;
+      const cl = refs.clp[k] || {}, pl = refs.plan[k] || {};
+      if (!supO) { try { supO = supplierMap_(); } catch (eS) { supO = {}; } }
+      const pick = function (f, own) { return cl[f] || pl[f] || own; };
+      list.push({
+        kikc: str_(r[2]).trim(), supplier: supO[k] || pl.supplier || '', noBenang: pick('noBenang', r[3]), warna: pick('warna', r[4]), mesin: pick('mesin', r[5]),
+        kg: pick('kg', r[6]), cone: pick('cone', r[7]), shift: pick('shift', r[8]), grup: pick('grup', r[9]),
+        posisi: stripNum_(r[10]), qc: stripNum_(r[11]), keterangan: str_(r[13]).trim(), waktu: fmtTs_(tsCol[L.i][0], r[0], tz),
+        tglCelup: cl.tanggal || '', hari: Math.round((isoMs - Date.parse(L.key + 'T00:00:00Z')) / 86400000), terakhir: L.key.split('-').reverse().join('/')
+      });
+    });
+    const rank = function (p) { const x = POSISI_URUT.indexOf(p); return x < 0 ? 99 : x; };
+    list.sort(function (a, b) { return (a.hari - b.hari) || (rank(a.posisi) - rank(b.posisi)) || a.kikc.localeCompare(b.kikc); });   // yang baru saja lewat batas di atas
+    out.rows = list; out.counts.lewat = list.length;
     return out;
   } catch (e) {
     return { error: e.message };

@@ -286,6 +286,12 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
   .sh-tabs{display:flex;flex-wrap:wrap;gap:6px}.sh-tabs .fchip{min-height:34px;padding:0 12px;font-size:13.5px}
   .newlot{flex:none;margin:0 0 10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(var(--a-rgb),.6);background:rgba(var(--a-rgb),.1);font:600 13.5px/1.4 var(--body);color:var(--soft);max-width:640px}
   .newlot b{color:var(--amber)}.newlot .nl-act{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .msub{display:flex;gap:4px;padding:3px;border:1px solid var(--edge);border-radius:14px;background:rgba(var(--w-rgb),.04);align-self:flex-start;max-width:100%;overflow-x:auto;margin-bottom:10px;width:fit-content}
+  .msub button{appearance:none;border:1px solid transparent;background:transparent;color:var(--soft);font:600 14px/1 var(--body);padding:0 16px;min-height:40px;border-radius:11px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+  .msub button.on{color:var(--cyan);background:rgba(var(--c-rgb),.14);border-color:rgba(var(--c-rgb),.4)}
+  .msbadge{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:#ef4565;color:#fff;font:700 11px var(--body);text-align:center}
+  .stats.s3{grid-template-columns:repeat(2,1fr)}
+  @media(min-width:600px){.stats.s3{grid-template-columns:repeat(3,1fr)}}
   .stats.s4{grid-template-columns:repeat(2,1fr)}
   @media(min-width:600px){.stats.s4{grid-template-columns:repeat(4,1fr)}}
   .stat.g{border-color:rgba(var(--g-rgb),.4)}.stat.g b{color:var(--lime);text-shadow:0 0 12px rgba(var(--g-rgb),.5)}
@@ -1216,6 +1222,11 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
         </button>
         <button type="button" class="btn-today active" id="missToday">Hari ini</button>
       </div>
+      <div class="msub" role="tablist" aria-label="Jenis daftar Outstanding">
+        <button type="button" class="on" data-ms="a" role="tab" aria-selected="true">Outstanding</button>
+        <button type="button" data-ms="b" role="tab" aria-selected="false">Lewat batas <span class="msbadge" id="msLewatN" hidden></span></button>
+      </div>
+      <div id="missA">
       <div class="stats s4" aria-live="polite">
         <div class="stat"><small id="msPrevL">Lot sebelumnya</small><b id="msPrev">-</b></div>
         <div class="stat g"><small>Terdata hari ini</small><b id="msToday">-</b></div>
@@ -1240,6 +1251,32 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
           </tr></thead>
           <tbody id="bMiss"></tbody>
         </table>
+      </div>
+      </div>
+      <div id="missB" hidden>
+        <div class="stats s3" aria-live="polite">
+          <div class="stat"><small>Lot terakhir terdata lebih dari batas</small><b id="lbLots">-</b></div>
+          <div class="stat a"><small>Sudah Pack (Finish)</small><b id="lbPack">-</b></div>
+          <div class="stat r"><small>Belum keluar dari Packing</small><b id="lbLewat">-</b></div>
+        </div>
+        <p class="sumnote" id="lbNote"></p>
+        <div class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input class="input" id="qLb" type="search" placeholder="Cari KIKC, warna, mesin, atau posisi" autocomplete="off" enterkeyhint="search" aria-label="Cari lot lewat batas">
+        </div>
+        <div class="dtools">
+          <button type="button" class="btn-sm" id="btnLbPack" title="Buka tab Pack di Page 2" aria-label="Buka tab Pack di Page 2">PACK &rarr;</button>
+          <button type="button" class="btn-sm" id="btnCsvLb" aria-label="Unduh daftar lot lewat batas sebagai CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg><span>Unduh CSV</span></button>
+        </div>
+        <div class="lstate" id="sLb"></div>
+        <div class="table-wrap hidden" id="wLb">
+          <table>
+            <thead><tr>
+              <th class="l-s l-s0 l-last">KIKC</th><th>No benang</th><th>Supplier</th><th>Warna</th><th>Mesin</th><th>Kg</th><th>Cone</th><th>Shift</th><th>Grup</th><th>Tgl Celup</th><th>Posisi terakhir</th><th>QC</th><th>Keterangan</th><th>Lewat</th><th>Input terakhir</th>
+            </tr></thead>
+            <tbody id="bLb"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -3739,6 +3776,7 @@ var Code128 = (function () {
     if (s > t) s = t;
     MS.follow = (s === t); MS.date = s; MS.data = null; MS.sig = '';
     missSync(); renderMiss(); loadMiss(true);
+    LB.data = null; LB.at = 0; if (LB.on) { renderLb(); loadLb(true); }
   }
   $('#missDate').addEventListener('change', function () { setMissDate(this.value); });
   $('#missPrev').addEventListener('click', function () { setMissDate(shiftDate(MS.date, -1)); });
@@ -3847,6 +3885,87 @@ var Code128 = (function () {
     var lines = [hd.map(cell).join(';')];
     rows.forEach(function (r) { lines.push([r.kikc, r.noBenang, r.supplier, r.warna, r.mesin, r.kg, r.cone, shiftLabel(r.shift), r.grup, r.tglCelup, r.posisi, r.qc, r.keterangan, r.hari, r.waktu].map(cell).join(';')); });
     var name = 'Lot_Outstanding_' + MS.date.replace(/-/g, '') + '.csv';
+    downloadBlob(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), name);
+    toast(rows.length + ' baris diunduh: ' + name, 'ok');
+  });
+
+
+  /* ---------- Sub tab "Lewat batas": lot yang sudah keluar dari Outstanding (lebih dari batas hari) dan belum keluar dari Packing ---------- */
+  var LB = { data: null, loading: false, error: '', query: '', seq: 0, at: 0, dataDate: '', on: false };
+  function lbFiltered() {
+    var q = nq(LB.query.trim()), d = LB.data;
+    return (d && d.rows ? d.rows : []).filter(function (r) { return !q || nq([r.kikc, r.noBenang, r.supplier, r.warna, r.mesin, r.posisi, r.qc, r.keterangan].join(' ')).indexOf(q) >= 0; });
+  }
+  function lbState(html) { var el = $('#sLb'); el.style.display = html ? '' : 'none'; el.innerHTML = html || ''; }
+  function renderLb() {
+    var d = LB.data, wrap = $('#wLb'), ids = ['#lbLots', '#lbPack', '#lbLewat'];
+    if (!d) {
+      ids.forEach(function (id) { $(id).textContent = '-'; }); $('#lbNote').textContent = ''; wrap.classList.add('hidden');
+      if (LB.loading) lbState('<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>');
+      else if (LB.error) lbState('<div class="alert"><b>Data belum bisa dimuat.</b><br>' + esc(LB.error) + '<br><button type="button" class="btn-sm" data-retry-lb="1">Coba lagi</button></div>');
+      else lbState('');
+      return;
+    }
+    var c = d.counts, tl = d.date === todayStr() ? 'hari ini' : dateLabel(d.date);
+    setStat('#lbLots', fmtNum(c.lots)); setStat('#lbPack', fmtNum(c.packed)); setStat('#lbLewat', fmtNum(c.lewat));
+    $('#msLewatN').hidden = !c.lewat; $('#msLewatN').textContent = c.lewat > 99 ? '99+' : String(c.lewat);
+    $('#lbNote').textContent = 'Lot yang terakhir terdata lebih dari ' + d.batas + ' hari sebelum ' + tl + ' (sudah keluar dari tab Outstanding), tidak pernah terdata lagi sesudahnya, dan belum ada di sheet PACK. Ditelusuri sampai ' + d.maks + ' hari ke belakang. Kolom Lewat = hari sejak input terakhir.' + (d.warn ? ' ' + d.warn : '');
+    var rows = lbFiltered();
+    if (!d.rows.length) { wrap.classList.add('hidden'); lbState('<div class="state">Tidak ada lot yang lewat batas ' + d.batas + ' hari dan belum Pack. Semua lot yang lewat dari Outstanding sudah ada di sheet PACK.</div>'); return; }
+    if (!rows.length) { wrap.classList.add('hidden'); lbState('<div class="state">Tidak ada lot yang cocok dengan pencarian.</div>'); return; }
+    lbState('');
+    $('#bLb').innerHTML = rows.map(function (r) {
+      var qc = qcClass(r.qc);
+      return '<tr><td class="l-s l-s0 l-last">' + esc(r.kikc) + '</td>' +
+        '<td>' + esc(r.noBenang) + '</td><td>' + esc(r.supplier) + '</td><td>' + esc(r.warna) + '</td><td>' + esc(r.mesin) + '</td>' +
+        '<td class="num">' + esc(r.kg) + '</td><td class="num">' + esc(r.cone) + '</td>' +
+        '<td>' + esc(shiftLabel(r.shift)) + '</td><td>' + esc(r.grup) + '</td>' +
+        '<td class="date">' + esc(r.tglCelup) + '</td>' +
+        '<td>' + (r.posisi ? '<span class="tag pos">' + esc(r.posisi) + '</span>' : '') + '</td>' +
+        '<td>' + (r.qc ? '<span class="tag ' + qc + '">' + esc(r.qc) + '</span>' : '') + '</td>' +
+        '<td class="wrap">' + esc(r.keterangan) + '</td>' +
+        '<td><span class="tag bad">' + r.hari + ' hari</span></td>' +
+        '<td class="dim">' + esc(r.waktu) + '</td></tr>';
+    }).join('');
+    wrap.classList.remove('hidden');
+  }
+  function loadLb(force) {
+    if (!missOk()) return Promise.resolve();
+    if (!force && LB.data && LB.at && Date.now() - LB.at < LIST_FRESH && LB.dataDate === MS.date) return Promise.resolve();
+    var my = ++LB.seq, dt = MS.date;
+    LB.loading = true; LB.error = '';
+    if (state.view === 'miss') $('#btnRefresh').classList.add('spin');
+    if (!LB.data) renderLb();
+    return gs('getTerlewatLewat', dt, !!force, isAdmin() ? state.mode : 'miss').then(function (r) {
+      if (my !== LB.seq) return;
+      if (!r) throw new Error('Server tidak mengembalikan data.');
+      if (r.error) throw new Error(r.error);
+      LB.data = r; LB.dataDate = dt; LB.at = Date.now();
+    }).catch(function (e) {
+      if (my !== LB.seq) return;
+      LB.error = errMsg(e); if (LB.data) toast('Gagal memperbarui. ' + errMsg(e), 'err', 6000);
+    }).then(function () { if (my !== LB.seq) return; LB.loading = false; stopSpin(); renderLb(); });
+  }
+  function missSub(k) {
+    LB.on = k === 'b';
+    $$('.msub button').forEach(function (b) { var on = b.getAttribute('data-ms') === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $('#missA').hidden = LB.on; $('#missB').hidden = !LB.on;
+    if (state.view === 'miss') $('#subtitle').textContent = LB.on ? 'Lewat batas · lot belum keluar dari Packing' : 'Outstanding · ' + dateLabel(MS.date) + ' vs ' + dateLabel(shiftDate(MS.date, -1));
+    if (LB.on) { renderLb(); loadLb(false); }
+  }
+  $$('.msub button').forEach(function (b) { b.addEventListener('click', function () { missSub(b.getAttribute('data-ms')); }); });
+  var tLb = null;
+  $('#qLb').addEventListener('input', function () { var v = this.value; clearTimeout(tLb); tLb = setTimeout(function () { LB.query = v; renderLb(); }, 150); });
+  $('#sLb').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-retry-lb]')) loadLb(true); });
+  $('#btnLbPack').addEventListener('click', function () { $('#btnMissPack').click(); });
+  $('#btnCsvLb').addEventListener('click', function () {
+    var rows = lbFiltered();
+    if (!rows.length) { toast('Tidak ada lot untuk diunduh.', 'warn'); return; }
+    var hd = ['KIKC', 'NO BENANG', 'SUPPLIER', 'WARNA', 'MESIN', 'KG', 'CONE', 'SHIFT', 'GRUP', 'TGL CELUP', 'POSISI TERAKHIR', 'QC', 'KETERANGAN', 'LEWAT (HARI)', 'INPUT TERAKHIR'];
+    var cell = function (v) { v = v === undefined || v === null ? '' : String(v); if (/^[=+@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    var lines = [hd.map(cell).join(';')];
+    rows.forEach(function (r) { lines.push([r.kikc, r.noBenang, r.supplier, r.warna, r.mesin, r.kg, r.cone, shiftLabel(r.shift), r.grup, r.tglCelup, r.posisi, r.qc, r.keterangan, r.hari, r.waktu].map(cell).join(';')); });
+    var name = 'Lot_Lewat_Batas_' + MS.date.replace(/-/g, '') + '.csv';
     downloadBlob(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), name);
     toast(rows.length + ' baris diunduh: ' + name, 'ok');
   });
@@ -4285,7 +4404,7 @@ var Code128 = (function () {
   }
   function softRefresh() {
     syncWr(false);   // sinkron WOD/RPH paling sering tiap 3 menit (server membatasi); dipaksa tiap klik membuat refresh dan simpan input lambat
-    if (state.view === 'miss') loadMiss(true);
+    if (state.view === 'miss') { if (LB.on) loadLb(true); else loadMiss(true); }
     else if (state.view === 'mesin') { loadList('plan', true); loadList('clp', true); }
     else if (LISTS[state.view]) { loadList(state.view, true); if (state.view === 'plan') { loadList('clp', true); loadPlanDates(true); } }
     else if (state.view === 'data') loadData();
