@@ -730,6 +730,8 @@
   .lotcard{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:14px;margin-bottom:12px;border:1px solid var(--edge-strong);border-radius:16px;background:var(--surface)}
   .lotcard .lc small{display:block;color:var(--dim);font-size:12px;margin-bottom:2px}.lotcard .lc span{font-weight:700;font-size:16px}
   .dim{color:var(--dim)}
+  .rk{color:var(--dim)} .rk.top{color:#ffc857}
+  .spk-bar select{background:rgba(255,255,255,.05);color:var(--text);border:1px solid var(--edge);border-radius:12px;padding:0 12px;font:600 14px var(--body)}
 </style>
 <style id="grpnavcss">
   .grpnav{display:flex;gap:4px;padding:3px;border:1px solid var(--edge);border-radius:14px;background:rgba(var(--w-rgb),.04);min-width:0;flex:0 1 auto}
@@ -1050,7 +1052,7 @@
         <div class="table-wrap hidden" id="empW" style="max-height:62vh"><table><thead><tr id="empH"></tr></thead><tbody id="empB"></tbody></table></div>
       </div>
       <div id="hrNil" data-hrp="nil" hidden>
-        <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="nilQ" placeholder="Cari penilaian..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="nilN"></span><button type="button" class="btn ghost" id="nilRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
+        <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="nilQ" placeholder="Cari penilaian..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><select id="nilBln" aria-label="Bulan" style="flex:none;width:auto;min-height:44px"></select><select id="nilThn" aria-label="Tahun" style="flex:none;width:auto;min-height:44px"></select><span id="nilN"></span><button type="button" class="btn ghost" id="nilRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
         <div class="spk-empty" id="nilSt">Memuat data...</div>
         <div class="table-wrap hidden" id="nilW" style="max-height:62vh"><table><thead><tr id="nilH"></tr></thead><tbody id="nilB"></tbody></table></div>
       </div>
@@ -1328,19 +1330,102 @@
   /* ---------- HRMS > Penilaian dan Absensi (baca sheet "Penilaian" / "Absensi") ---------- */
   var TBL = { nil: { sheet: 'Penilaian', loaded: false, busy: false, h: [], rows: [] }, abs: { sheet: 'Absensi', loaded: false, busy: false, h: [], rows: [] } };
   var TBL_MAX = 1500;
+  var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var BLN_EN = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, agu: 8, agt: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12, des: 12 };
+  function parsePeriode(v) {   // "Januari 2026", "Jan-2026", "01/2026", "2026-01" -> {y, m}
+    v = String(v || '').trim().toLowerCase(); var m;
+    if ((m = v.match(/([a-z]{3,})\D*(\d{4})/))) { var k = BLN_EN[m[1].slice(0, 3)]; if (k) return { y: +m[2], m: k }; }
+    if ((m = v.match(/^(\d{1,2})\D+(\d{4})$/))) return { y: +m[2], m: +m[1] };
+    if ((m = v.match(/^(\d{4})\D+(\d{1,2})$/))) return { y: +m[1], m: +m[2] };
+    return null;
+  }
+  function tnum(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
+  function fnum(n) { return n === null || n === undefined ? '' : (Math.round(n * 10) / 10).toString().replace('.', ','); }
+  function tIdx(T, re) { for (var i = 0; i < T.h.length; i++) if (re.test(String(T.h[i]).toLowerCase().replace(/\s+/g, ' ').trim())) return i; return -1; }
+  /* Penilaian: PERIODE, NO. REG, NAMA, KUALITAS, KUANTITAS, KEHADIRAN, KEDISIPLINAN, SKOR (+ RATA-RATA, PERINGKAT); admin: + GRUP, JABATAN */
+  var NIL_SPEC = [['PERIODE', /^periode/], ['NO. REG', /^no\.? ?reg/], ['NAMA', /^nama/], ['KUALITAS', /^kualitas/], ['KUANTITAS', /^kuantitas/], ['KEHADIRAN', /^kehadiran/], ['KEDISIPLINAN', /^kedisiplinan/], ['SKOR', /^skor/]];
+  var ABS_SPEC = [['TANGGAL', /^tanggal/], ['NO. REG', /^no\.? ?reg/], ['NAMA', /^nama/], ['PRESENSI', /^presensi/], ['KETERANGAN', /^keterangan/]];
+  var XTRA_SPEC = [['GRUP', /^(grup|group)$/], ['JABATAN', /^(jabatan|jab)$/]];
+  function specCols(T, spec) { var out = []; spec.forEach(function (s) { var i = tIdx(T, s[1]); if (i >= 0) out.push({ l: s[0], i: i }); }); return out; }
+  function nilSelInit(T, force) {
+    var per = {}, ip = tIdx(T, /^periode/);
+    T.rows.forEach(function (r) { var d = parsePeriode(r[ip]); if (d) per[d.y * 100 + d.m] = 1; });
+    var keys = Object.keys(per).map(Number).sort(function (a, b) { return b - a; });
+    T.years = []; keys.forEach(function (k) { var y = Math.floor(k / 100); if (T.years.indexOf(y) < 0) T.years.push(y); });
+    var now = new Date(), py = now.getFullYear(), pm = now.getMonth();   // bulan kemarin
+    if (pm === 0) { pm = 12; py--; }
+    var want = py * 100 + pm, pick = per[want] ? want : (keys[0] || want);
+    if (force || !T.sel) T.sel = { y: Math.floor(pick / 100), m: pick % 100 };
+    if (T.years.indexOf(T.sel.y) < 0) T.years.unshift(T.sel.y);
+    $('#nilThn').innerHTML = T.years.map(function (y) { return '<option value="' + y + '"' + (y === T.sel.y ? ' selected' : '') + '>' + y + '</option>'; }).join('');
+    $('#nilBln').innerHTML = '<option value="0"' + (!T.sel.m ? ' selected' : '') + '>Semua bulan</option>' + BLN.map(function (n, i) { return '<option value="' + (i + 1) + '"' + (T.sel.m === i + 1 ? ' selected' : '') + '>' + n + '</option>'; }).join('');
+  }
+  function nilBuild(T) {   // -> {cols, rows} baris sudah diurutkan, dengan rata-rata dan peringkat
+    var ip = tIdx(T, /^periode/), ir = tIdx(T, /^no\.? ?reg/), isk = tIdx(T, /^skor/);
+    var cols = specCols(T, NIL_SPEC), y = T.sel.y, m = T.sel.m;
+    var numI = cols.filter(function (c) { return /KUALITAS|KUANTITAS|KEHADIRAN|KEDISIPLINAN|SKOR/.test(c.l); }).map(function (c) { return c.i; });
+    var inYear = T.rows.filter(function (r) { var d = parsePeriode(r[ip]); return d && d.y === y; });
+    var avg = {};   // rata-rata SKOR per karyawan pada tahun terpilih
+    inYear.forEach(function (r) { var k = String(r[ir]).trim(), v = tnum(r[isk]); if (v === null) return; (avg[k] = avg[k] || { s: 0, n: 0 }); avg[k].s += v; avg[k].n++; });
+    var out = [];
+    if (m) {
+      inYear.forEach(function (r) { var d = parsePeriode(r[ip]); if (d.m === m) out.push({ r: r, sk: tnum(r[isk]), av: avg[String(r[ir]).trim()] }); });
+      out.forEach(function (o) { o.avg = o.av ? o.av.s / o.av.n : null; o.cells = cols.map(function (c) { return o.r[c.i]; }); o.reg = String(o.r[ir]).trim(); });
+    } else {   // semua bulan: satu baris per karyawan, nilai = rata-rata setahun
+      var grp = {}, order = [];
+      inYear.forEach(function (r) { var k = String(r[ir]).trim(); if (!grp[k]) { grp[k] = { rows: [] }; order.push(k); } grp[k].rows.push(r); });
+      order.forEach(function (k) {
+        var g = grp[k].rows, last = g[g.length - 1];
+        var cells = cols.map(function (c) {
+          if (c.l === 'PERIODE') return 'Tahun ' + y + ' (' + g.length + ' bln)';
+          if (numI.indexOf(c.i) >= 0) { var t = 0, n = 0; g.forEach(function (r) { var v = tnum(r[c.i]); if (v !== null) { t += v; n++; } }); return n ? fnum(t / n) : ''; }
+          return last[c.i];
+        });
+        var a = avg[k];
+        out.push({ r: last, sk: a ? a.s / a.n : null, avg: a ? a.s / a.n : null, cells: cells, reg: k });
+      });
+    }
+    out.sort(function (a, b) { return (b.sk === null ? -1 : b.sk) - (a.sk === null ? -1 : a.sk) || String(a.r[tIdx(T, /^nama/)]).localeCompare(String(b.r[tIdx(T, /^nama/)])); });
+    var rank = 0, prev = null;
+    out.forEach(function (o, i) { if (o.sk !== prev) { rank = i + 1; prev = o.sk; } o.rank = o.sk === null ? '' : rank; });
+    return { cols: cols, rows: out, total: inYear.length };
+  }
   function tblDraw(p) {
-    var T = TBL[p], q = nq($('#' + p + 'Q').value.trim()), rows = q ? T.rows.filter(function (r) { return nq(r.join(' ')).indexOf(q) >= 0; }) : T.rows;
-    var shown = rows.slice(0, TBL_MAX);
-    $('#' + p + 'N').textContent = rows.length + ' dari ' + T.rows.length + ' baris' + (rows.length > TBL_MAX ? ' (tampil ' + TBL_MAX + ' pertama, gunakan pencarian)' : '');
-    $('#' + p + 'H').innerHTML = T.h.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('');
-    $('#' + p + 'B').innerHTML = shown.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('');
-    $('#' + p + 'W').classList.toggle('hidden', !shown.length);
-    $('#' + p + 'St').hidden = !!shown.length; $('#' + p + 'St').textContent = T.rows.length ? 'Tidak ada data yang cocok.' : 'Sheet ' + T.sheet + ' masih kosong atau belum ada data untuk grup Anda.';
+    var T = TBL[p], q = nq($('#' + p + 'Q').value.trim()), head = [], body = [], total = 0, shownAll = 0, info = '';
+    if (p === 'nil') {
+      nilSelInit(T, false);
+      var B = nilBuild(T), cols = B.cols, ex = T.admin ? specCols(T, XTRA_SPEC) : [], list = B.rows;
+      if (q) list = list.filter(function (o) { return nq(o.cells.join(' ') + ' ' + ex.map(function (c) { return o.r[c.i]; }).join(' ')).indexOf(q) >= 0; });
+      var iSk = -1; cols.forEach(function (c, j) { if (c.l === 'SKOR') iSk = j; });
+      head = cols.map(function (c) { return c.l; });
+      var at = iSk >= 0 ? iSk + 1 : head.length;
+      head.splice(at, 0, T.sel.m ? 'RATA-RATA ' + T.sel.y : 'RATA-RATA', 'PERINGKAT');
+      ex.forEach(function (c) { head.push(c.l); });
+      total = B.rows.length; shownAll = list.length;
+      body = list.slice(0, TBL_MAX).map(function (o) {
+        var cells = o.cells.map(esc); cells.splice(at, 0, esc(fnum(o.avg)), o.rank === '' ? '' : '<b class="rk' + (o.rank <= 3 ? ' top' : '') + '">#' + o.rank + '</b>');
+        ex.forEach(function (c) { cells.push(esc(o.r[c.i])); });
+        return '<tr>' + cells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+      });
+      info = shownAll + ' dari ' + total + ' karyawan' + (T.sel.m ? ' · ' + BLN[T.sel.m - 1] + ' ' + T.sel.y : ' · tahun ' + T.sel.y);
+    } else {
+      var cl = specCols(T, ABS_SPEC), ex2 = T.admin ? specCols(T, XTRA_SPEC) : [], all = cl.concat(ex2);
+      var rows = q ? T.rows.filter(function (r) { return nq(all.map(function (c) { return r[c.i]; }).join(' ')).indexOf(q) >= 0; }) : T.rows;
+      head = all.map(function (c) { return c.l; }); total = T.rows.length; shownAll = rows.length;
+      body = rows.slice(0, TBL_MAX).map(function (r) { return '<tr>' + all.map(function (c) { return '<td>' + esc(r[c.i]) + '</td>'; }).join('') + '</tr>'; });
+      info = shownAll + ' dari ' + total + ' baris';
+    }
+    $('#' + p + 'N').textContent = info + (shownAll > TBL_MAX ? ' (tampil ' + TBL_MAX + ' pertama, gunakan pencarian)' : '');
+    $('#' + p + 'H').innerHTML = head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('');
+    $('#' + p + 'B').innerHTML = body.join('');
+    $('#' + p + 'W').classList.toggle('hidden', !body.length);
+    $('#' + p + 'St').hidden = !!body.length; $('#' + p + 'St').textContent = shownAll || total ? 'Tidak ada data yang cocok.' : (p === 'nil' ? 'Belum ada penilaian untuk periode ini.' : 'Sheet ' + T.sheet + ' masih kosong atau belum ada data untuk grup Anda.');
+    if (p === 'nil' && !total && T.rows.length) $('#nilSt').textContent = 'Belum ada penilaian pada ' + (T.sel.m ? BLN[T.sel.m - 1] + ' ' : 'tahun ') + T.sel.y + '.';
   }
   function tblLoad(p, force) {
     var T = TBL[p]; if (!SPK.token || T.busy || (T.loaded && !force)) return;
     T.busy = true; $('#' + p + 'St').hidden = false; $('#' + p + 'St').textContent = 'Memuat data...'; $('#' + p + 'W').classList.add('hidden');
-    gs('spkTabel', SPK.token, T.sheet).then(function (r) { T.h = r.headers || []; T.rows = r.rows || []; T.loaded = true; tblDraw(p); })
+    gs('spkTabel', SPK.token, T.sheet).then(function (r) { T.h = r.headers || []; T.rows = r.rows || []; T.admin = !!r.admin; T.sel = null; T.loaded = true; tblDraw(p); })
       .catch(function (e) { if (!spkExpired(e)) { $('#' + p + 'St').hidden = false; $('#' + p + 'St').textContent = 'Gagal memuat: ' + errMsg(e); } })
       .then(function () { T.busy = false; });
   }
@@ -1348,6 +1433,8 @@
     $('#' + p + 'Q').addEventListener('input', function () { if (TBL[p].loaded) tblDraw(p); });
     $('#' + p + 'Re').addEventListener('click', function () { tblLoad(p, true); });
   });
+  $('#nilBln').addEventListener('change', function () { TBL.nil.sel.m = +this.value; tblDraw('nil'); });
+  $('#nilThn').addEventListener('change', function () { TBL.nil.sel.y = +this.value; tblDraw('nil'); });
   function hrLoad(k) { if (k === 'emp') empLoad(false); else tblLoad(k, false); }
 
   function hrShow(k) {
@@ -1449,10 +1536,13 @@
     var nOff = c.n >= 0 ? EMP.rows.filter(function (r) { return TRU.test(String(r[c.n]).trim()); }).length : 0;
     $('#empN').textContent = list.length + ' dari ' + EMP.rows.length + ' karyawan' + (ad && nOff ? ' (' + nOff + ' non aktif)' : '');
     $('#empAdd').hidden = !ad;
-    $('#empH').innerHTML = EMP.h.map(function (h, i) { return '<th' + (i === c.a || i === c.n ? ' class="ck"' : '') + '>' + esc(h) + '</th>'; }).join('') + (ad ? '<th class="act"></th>' : '');
+    var vis = {};   // bukan admin: hanya Grup, No Reg, Nama, Jabatan
+    EMP.h.forEach(function (h, i) { vis[i] = ad || /^(grup|group|no\.?\s?reg|nama|jab|jabatan)$/i.test(String(h).trim()); });
+    $('#empH').innerHTML = EMP.h.map(function (h, i) { return !vis[i] ? '' : '<th' + (i === c.a || i === c.n ? ' class="ck"' : '') + '>' + esc(h) + '</th>'; }).join('') + (ad ? '<th class="act"></th>' : '');
     $('#empB').innerHTML = list.map(function (i) {
       var r = EMP.rows[i], off = c.n >= 0 && TRU.test(String(r[c.n]).trim());
       return '<tr' + (off ? ' class="emp-off"' : '') + '>' + r.map(function (v, j) {
+        if (!vis[j]) return '';
         if (j === c.a || j === c.n) { var on = TRU.test(String(v).trim()); return '<td class="ck"><input type="checkbox" data-i="' + i + '" data-w="' + (j === c.a ? 'aktif' : 'nonaktif') + '"' + (on ? ' checked' : '') + (ad ? '' : ' disabled') + ' aria-label="' + esc(EMP.h[j]) + '"></td>'; }
         return '<td>' + esc(v) + '</td>';
       }).join('') + (ad ? '<td class="act"><button type="button" class="eb" data-ed="' + i + '">Edit</button><button type="button" class="eb del" data-dl="' + i + '">Hapus</button></td>' : '') + '</tr>';
