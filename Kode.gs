@@ -420,7 +420,9 @@ function findInRph_(want) {
 
 // WOD dulu, lalu RPH, jika tidak ada baru GRM.
 function lookupKikc_(kikc) {
-  const want = str_(kikc).trim();
+  const raw = str_(kikc).replace(/\s+/g, ' ').trim(), up = raw.toUpperCase();
+  if (up !== raw) { const r2 = lookupKikc_(up); if (r2) return r2; }   // huruf kecil: cari dulu sebagai huruf besar
+  const want = raw;
   if (!want) return null;
   const cached = idxGet_(want);
   if (cached) return cached;
@@ -2503,7 +2505,7 @@ function saveData(p) {
   if (!ref) {
     // KIKC baru (tidak ada di WOD/GRM): hanya diterima jika form mengirim tanda "baru"; data referensi dikosongkan.
     if (p.baru !== true) throw new Error('KIKC "' + p.kikc + '" tidak ditemukan di sheet WOD maupun GRM. Gunakan "Tambah KIKC baru" untuk mengisi manual.');
-    ref = baruRef_(p.kikc);
+    ref = baruRef_(str_(p.kikc).toUpperCase());
   }
 
   const mesin = (p.mesin === undefined || p.mesin === null) ? ref.mesin : str_(p.mesin).trim();
@@ -2634,6 +2636,7 @@ function jawabanRows_(sheet, start, end, tz, keys, want) {
   let clpC = null;   // peta tab Celup menurut KIKC tanpa spasi/tanda baca (dibuat sekali)
   let clpF = null;   // peta CLP langsung dari sheet, dibuat hanya bila ada lot yang tanggalnya belum ketemu
   let alk = {}; try { alk = alokasiValsC_(); } catch (eAl) { alk = {}; }
+  let bulk = {}; try { bulk = bulkRefsC_(); } catch (eBk) { bulk = {}; }
   let supM = {}; try { supM = supplierMap_(); } catch (eSu) { supM = {}; }   // Supplier virtual menurut KIKC (sheet WOD)
   const kemarin = Utilities.formatDate(new Date(Date.now() - 86400000), tz, 'dd/MM/yyyy');   // TODAY()-1, dipakai untuk tanggal dari kolom Celup tab Plan
   const out = [];
@@ -2647,10 +2650,11 @@ function jawabanRows_(sheet, start, end, tz, keys, want) {
     // Tab Celup dicocokkan dulu menurut KIKC apa adanya, lalu tanpa spasi/tanda baca (ZZN26J215 = ZZN-26J215)
     if (!clpC) { clpC = Object.create(null); Object.keys(refs.clp).forEach(function (x) { const c = compactKikc_(x); if (c && !clpC[c]) clpC[c] = refs.clp[x]; }); }
     const cl = refs.clp[k] || clpC[compactKikc_(k)] || {};
-    const pick = function (f, own) { return cl[f] || pl[f] || own; };
+    const wr = bulk[k] || {};   // cadangan terakhir: WOD / RPH / GRM menurut KIKC (untuk baris yang diinput saat sumber belum diperbarui)
+    const pick = function (f, own) { return cl[f] || pl[f] || own || wr[f] || ''; };
     out.push({
       rowIndex: rowNo, tk: rowToken_(id), timestamp: fmtTs_(tsRaw[i][0], r[0], tz),
-      kikc: r[2], supplier: supM[k] || pl.supplier || '', noBenang: pick('noBenang', r[3]), warna: pick('warna', r[4]), mesin: alk[k] || pick('mesin', r[5]),
+      kikc: str_(r[2]).toUpperCase(), supplier: supM[k] || pl.supplier || '', noBenang: pick('noBenang', r[3]), warna: pick('warna', r[4]), mesin: alk[k] || pick('mesin', r[5]),
       kg: pick('kg', r[6]), cone: pick('cone', r[7]),
       shift: pick('shift', r[8]), grup: pick('grup', r[9]),
       // Tgl Celup: 1) tab Celup (KIKCDB) begitu lot itu sudah tercatat di sana, 2) bila belum / kosong: tanggal dari Plan (kolom CELUP Plan yang sudah disusul input; atau isi tanggal di sheet Plan = TODAY()-1),
@@ -2983,17 +2987,25 @@ function updateRowCore_(p, ctx) {
     ensureColumns_(sheet);
     const cur = sheet.getRange(row, 1, 1, TOTAL_COLS).getDisplayValues()[0];
     const want = {};
-    if (newKikc !== str_(cur[2]).trim()) {
+    if (newKikc.toUpperCase() !== str_(cur[2]).trim().toUpperCase()) {
       let ref = lookupKikc_(newKikc);
       if (!ref) {
         if (p.baru !== true) throw new Error('KIKC "' + newKikc + '" tidak ditemukan di sheet WOD maupun GRM. Gunakan "Tambah KIKC baru" untuk mengisi manual.');
-        ref = baruRef_(newKikc);
+        ref = baruRef_(newKikc.toUpperCase());
       }
       want[3] = ref.kikc; want[4] = ref.noBenang; want[5] = ref.warna; want[7] = ref.kg; want[8] = ref.cone;
       want[COL_KET_KIKC] = ref.ketKikc;
       if (PropertiesService.getScriptProperties().getProperty('packFormula') !== '1') want[COL_PACK] = '';   // KIKC diganti: Tanggal Pack lama dikosongkan, diisi ulang saat sinkron
-    } else if (!str_(cur[COL_KET_KIKC - 1]).trim()) {
-      try { const ref0 = lookupKikc_(newKikc); if (ref0 && ref0.ketKikc) want[COL_KET_KIKC] = ref0.ketKikc; } catch (e) { /* abaikan */ }
+    } else {
+      // KIKC sama: lengkapi kolom yang masih kosong dari sumber (WOD/RPH/GRM) dan rapikan huruf KIKC; isi yang sudah ada tidak diubah
+      let ref0 = null;
+      try { ref0 = lookupKikc_(newKikc); } catch (e) { /* abaikan */ }
+      const k0 = ref0 && ref0.kikc ? ref0.kikc : str_(cur[2]).trim().toUpperCase();
+      if (k0 !== str_(cur[2]).trim()) want[3] = k0;
+      if (ref0) {
+        const fill = function (c, v) { if (v && !str_(cur[c - 1]).trim()) want[c] = v; };
+        fill(4, ref0.noBenang); fill(5, ref0.warna); fill(7, ref0.kg); fill(8, ref0.cone); fill(COL_KET_KIKC, ref0.ketKikc);
+      }
     }
     want[6] = str_(p.mesin).trim();
     want[9] = str_(p.shift);
@@ -3329,6 +3341,37 @@ function hitungBooking(mode, semua) {
 // ke WOD, lalu RPH, lalu GRM (tanpa membedakan huruf besar/kecil). Hanya sel KOSONG yang diisi (isi yang sudah ada tidak diubah);
 // KIKC yang ditemukan di sumber ditulis ulang persis seperti di sumber (mis. Oon26L071 -> OON26L071).
 // Dipanggil otomatis setelah sinkron WOD/RPH, atau jalankan lengkapiWip() dari editor Apps Script. Pasang pemicu berkala: pasangPemicuLengkapiWip().
+
+// Peta referensi per KIKC (kunci = huruf besar) dari WOD -> RPH -> GRM. want (opsional) = {KIKC: 1} membatasi isi peta.
+// WOD/GRM: baris pertama yang cocok dipakai; RPH: baris paling bawah. Sumber yang lebih awal tidak ditimpa sumber berikutnya.
+function bulkRefs_(want) {
+  const refs = Object.create(null);
+  const grab = function (rows, mapFn, src, lastWins) {
+    rows.forEach(function (r) {
+      const it = mapFn(r), k = normKikc_(it.kikc);
+      if (!k || (want && !want[k])) return;
+      if (refs[k] && !(refs[k].src === src && lastWins)) return;
+      it.src = src; refs[k] = it;
+    });
+  };
+  try {
+    const w = getWodSheet_(), wl = w.getLastRow();
+    if (wl >= 2) grab(w.getRange(2, WOD_FIRST_COL, wl - 1, WOD_WIDTH).getDisplayValues(), mapWod_, 'WOD', false);
+  } catch (e1) { /* WOD gagal dibaca: lanjut */ }
+  try {
+    const rp = rphSheet_(SHEET_RPH);
+    if (rp && rp.getLastRow() >= 2) {
+      const c = rphCols_(rp);
+      if (c) grab(rp.getRange(2, 1, rp.getLastRow() - 1, c.n).getDisplayValues(), function (r) { return mapRph_(r, c); }, 'RPH', true);
+    }
+  } catch (e2) { /* abaikan */ }
+  try {
+    const g = getGrmSheet_();
+    if (g && g.getLastRow() >= 2) grab(g.getRange(2, GRM_FIRST_COL, g.getLastRow() - 1, GRM_WIDTH).getDisplayValues(), mapGrm_, 'GRM', false);
+  } catch (e3) { /* abaikan */ }
+  return refs;
+}
+function bulkRefsC_() { return cachedMap_('bulkref', 300, function () { return bulkRefs_(null); }); }   // dipakai tampilan tab Data sebagai cadangan kolom kosong
 const LENGKAP_MAKS_BARIS = 4000;   // hanya baris paling baru yang diperiksa
 function lengkapiWip(force) {
   try {
@@ -3352,33 +3395,9 @@ function lengkapiWip(force) {
     let blk = sheet.getRange(start, 3, n, 13).getDisplayValues();
     let cand = need(blk);
     if (!cand.length) { props.setProperty('lengkapWipMs', String(Date.now())); return { success: true, diisi: 0, baris: 0 }; }
-    // Peta sumber: WOD -> RPH -> GRM (baris pertama yang cocok memenangkan WOD/GRM; RPH memakai baris paling bawah)
     const want = {};
     cand.forEach(function (i) { want[normKikc_(blk[i][0])] = 1; });
-    const refs = {};
-    const grab = function (rows, mapFn, src, lastWins) {
-      rows.forEach(function (r) {
-        const it = mapFn(r), k = normKikc_(it.kikc);
-        if (!k || !want[k]) return;
-        if (refs[k] && !(refs[k].src === src && lastWins)) return;
-        it.src = src; refs[k] = it;
-      });
-    };
-    try {
-      const w = getWodSheet_(), wl = w.getLastRow();
-      if (wl >= 2) grab(w.getRange(2, WOD_FIRST_COL, wl - 1, WOD_WIDTH).getDisplayValues(), mapWod_, 'WOD', false);
-    } catch (e1) { /* WOD gagal dibaca: lanjut */ }
-    try {
-      const rp = rphSheet_(SHEET_RPH);
-      if (rp && rp.getLastRow() >= 2) {
-        const c = rphCols_(rp);
-        if (c) grab(rp.getRange(2, 1, rp.getLastRow() - 1, c.n).getDisplayValues(), function (r) { return mapRph_(r, c); }, 'RPH', true);
-      }
-    } catch (e2) { /* abaikan */ }
-    try {
-      const g = getGrmSheet_();
-      if (g && g.getLastRow() >= 2) grab(g.getRange(2, GRM_FIRST_COL, g.getLastRow() - 1, GRM_WIDTH).getDisplayValues(), mapGrm_, 'GRM', false);
-    } catch (e3) { /* abaikan */ }
+    const refs = bulkRefs_(want);
     // Tulis di dalam kunci, dengan membaca ulang blok agar tidak menimpa input yang baru masuk
     const lock = lock_();
     let diisi = 0, baris = 0;
