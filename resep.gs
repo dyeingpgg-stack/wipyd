@@ -147,7 +147,16 @@ function rspSyncBooking() {
   const last = sh.getLastRow();
   const ringkas = { lot: lotSeen.size, lotCocok: lotCocok, baris: pakai.size, item: 0, terisi: 0, tanpaItem: [], contoh: contoh, versi: "7" };
   if (last < 2) return ringkas;
-  const items = sh.getRange(2, 3, last - 1, 1).getValues();
+  // Item yang dipakai resep tetapi belum ada di kolom Item (C) sheet Booking ditambahkan OTOMATIS di baris paling bawah (hanya kolom C; sel lain tidak disentuh)
+  const ada0 = new Set(sh.getRange(2, 3, last - 1, 1).getValues().map(x => norm(x[0])).filter(x => x));
+  const baru = Object.keys(total).filter(k => total[k] > 0 && !ada0.has(k)).sort();
+  if (baru.length) {
+    sh.getRange(last + 1, 3, baru.length, 1).setValues(baru.map(k => [k]));
+    SpreadsheetApp.flush();
+    ringkas.ditambah = baru;
+  }
+  const lastB = Math.max(last, sh.getLastRow());
+  const items = sh.getRange(2, 3, lastB - 1, 1).getValues();
   const dikenal = new Set();
   const lotMap = {};   // jumlah lot per item: disimpan di Script Properties (virtual, tidak ditulis ke sheet)
   const out = items.map(r => {
@@ -160,11 +169,16 @@ function rspSyncBooking() {
   });
   sh.getRange(1, 4, 1, 2).setValues([["Booking", "Booking (Kg)"]]);
   sh.getRange(2, 4, out.length, 2).setValues(out);
+  // Item yang dipakai resep tetapi namanya TIDAK ada di kolom Item sheet Booking (mis. SOAP 300): disimpan sebagai baris tambahan agar tetap tampil di tab Booking
+  const extra = {};
+  Object.keys(total).forEach(k => { if (!dikenal.has(k) && total[k] > 0) { extra[k] = Math.round(total[k] * 100) / 100; lotMap[k] = lotPer[k] ? lotPer[k].size : 0; } });
+  PropertiesService.getScriptProperties().setProperty("bookingExtra", JSON.stringify(extra));
   PropertiesService.getScriptProperties().setProperty("bookingLot", JSON.stringify(lotMap));
+  ringkas.tambahan = Object.keys(extra).length;
   ringkas.item = out.filter(x => x[0] !== "").length;
   ringkas.terisi = out.filter(x => x[0] > 0).length;
   // item yang dipakai di resep tetapi namanya tidak ada di sheet Booking (maks. 5 contoh)
-  Object.keys(total).forEach(k => { if (!dikenal.has(k) && ringkas.tanpaItem.length < 5) ringkas.tanpaItem.push(k); });
+  Object.keys(total).forEach(k => { if (!dikenal.has(k) && ringkas.tanpaItem.length < 5) ringkas.tanpaItem.push(k); });   // (kini juga ditampilkan lewat bookingExtra)
   return ringkas;
 }
 

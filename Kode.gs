@@ -3259,6 +3259,21 @@ function kimiaBookingVirtual_(res) {
   const cut = res.headers.findIndex(function (h) { return /^booking \(kg\)$/i.test(h); });
   if (cut >= 0) { res.headers = res.headers.slice(0, cut + 1); res.rows = res.rows.map(function (r) { return r.slice(0, cut + 1); }); }   // kolom tambahan lama di sheet diabaikan
   const iItem = res.headers.findIndex(function (h) { return /^item$/i.test(h); });
+  // Item yang ada di resep tetapi tidak terdaftar di kolom Item sheet Booking (hasil Hitung Booking, Script Properties 'bookingExtra') ikut ditampilkan
+  try {
+    const ex = JSON.parse(PropertiesService.getScriptProperties().getProperty('bookingExtra') || '{}');
+    const iB = res.headers.findIndex(function (h) { return /^booking$/i.test(h); }), iK = res.headers.findIndex(function (h) { return /^booking \(kg\)$/i.test(h); });
+    if (iItem >= 0 && iB >= 0) {
+      const ada = {}; res.rows.forEach(function (r) { ada[norm(r[iItem])] = 1; });
+      const w = res.headers.length;
+      Object.keys(ex).forEach(function (k) {
+        if (ada[k]) return;
+        const r = []; for (let i = 0; i < w; i++) r.push('');
+        r[iItem] = k; r[iB] = String(ex[k]).replace('.', ','); if (iK >= 0) r[iK] = String(Math.round(ex[k] * 10) / 10000).replace('.', ',');
+        res.rows.push(r);
+      });
+    }
+  } catch (eX) { /* abaikan */ }
   const ka = {}, kb = {};
   try {
     const ks = SpreadsheetApp.openById(RSP_ID_DB).getSheetByName('Kamus');
