@@ -3274,6 +3274,18 @@ function kimiaBookingVirtual_(res) {
       });
     }
   } catch (eX) { /* abaikan */ }
+  // Satu item satu baris: nama item sama (tanpa membedakan huruf/spasi) digabung, baris yang paling lengkap isinya yang dipertahankan
+  if (iItem >= 0) {
+    const best = {}, order = [];
+    res.rows.forEach(function (r) {
+      const k = norm(r[iItem]);
+      if (!k) { order.push(r); return; }
+      const fill = r.filter(function (c) { return String(c).trim() !== ''; }).length;
+      if (!best[k]) { best[k] = { r: r, n: fill }; order.push(best[k]); }
+      else if (fill > best[k].n) { best[k].r = r; best[k].n = fill; }
+    });
+    res.rows = order.map(function (o) { return Array.isArray(o) ? o : o.r; });
+  }
   const ka = {}, kb = {};
   try {
     const ks = SpreadsheetApp.openById(RSP_ID_DB).getSheetByName('Kamus');
