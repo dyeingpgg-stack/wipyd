@@ -4402,6 +4402,7 @@ var Code128 = (function () {
         if (r.gagal) toast('Sinkron WOD/RPH: ' + r.gagal, 'err', 7000);
         if (lst.wod) { lst.wod.at = 0; loadList('wod', true); }
         if (state.view === 'form' && isAdmin()) loadKikc();
+        if (r.lengkap) { toast(r.lengkap + ' baris WIP dilengkapi dari sumber data.', 'ok', 5000); if (state.view === 'data') loadData(); }
       }
       return r;
     }).catch(function () { return null; }).then(function (r) { wrSync = false; return r; });
@@ -4411,7 +4412,7 @@ var Code128 = (function () {
     if (state.view === 'miss') { if (LB.on) loadLb(true); else loadMiss(true); }
     else if (state.view === 'mesin') { loadList('plan', true); loadList('clp', true); }
     else if (LISTS[state.view]) { loadList(state.view, true); if (state.view === 'plan') { loadList('clp', true); loadPlanDates(true); } }
-    else if (state.view === 'data') loadData();
+    else if (state.view === 'data') { loadData(); gs('lengkapiWip', false).then(function (r) { if (r && r.baris) { toast(r.baris + ' baris WIP dilengkapi dari sumber data.', 'ok', 5000); if (state.view === 'data') loadData(); } }).catch(function () { }); }
     else if (state.view === 'form' && SF.kind === 'soft') sfLoadRef(true);
     else loadKikc();
   }

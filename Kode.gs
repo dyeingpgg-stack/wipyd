@@ -137,6 +137,7 @@ const API_FUNCS = {
   deleteData: function (a) { return deleteData(a[0], a[1], a[2]); },
   getList: function (a) { return getList(a[0], a[1]); },
   sinkronWodRph: function (a) { return sinkronWodRph(a[0]); },
+  lengkapiWip: function (a) { return lengkapiWip(a && a[0]); },
   getPidang: function (a) { return getPidang(a && a[0]); },
   getPidangPack: function (a) { return getPidangPack(a && a[0], a && a[1]); },
   getShareTabs: function () { return getShareTabs(); },
@@ -3322,6 +3323,94 @@ function hitungBooking(mode, semua) {
 }
 
 
+
+// ---- Melengkapi data WIP yang diinput saat sumber (WOD/RPH/GRM) belum diperbarui ----
+// Baris di sheet Jawaban yang NO BENANG / WARNA / MESIN / KG / CONE / KET KIKC-nya masih kosong (atau KIKC-nya bukan huruf besar) dicocokkan lagi
+// ke WOD, lalu RPH, lalu GRM (tanpa membedakan huruf besar/kecil). Hanya sel KOSONG yang diisi (isi yang sudah ada tidak diubah);
+// KIKC yang ditemukan di sumber ditulis ulang persis seperti di sumber (mis. Oon26L071 -> OON26L071).
+// Dipanggil otomatis setelah sinkron WOD/RPH, atau jalankan lengkapiWip() dari editor Apps Script. Pasang pemicu berkala: pasangPemicuLengkapiWip().
+const LENGKAP_MAKS_BARIS = 4000;   // hanya baris paling baru yang diperiksa
+function lengkapiWip(force) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const last = parseInt(props.getProperty('lengkapWipMs') || '0', 10);
+    if (!force && Date.now() - last < 90000) return { success: true, skipped: true, diisi: 0 };
+    const sheet = getJawabanSheet_(false);
+    if (!sheet || sheet.getLastRow() < 2) return { success: true, diisi: 0, baris: 0 };
+    const lastRow = sheet.getLastRow(), start = Math.max(2, lastRow - LENGKAP_MAKS_BARIS + 1), n = lastRow - start + 1;
+    const need = function (blk) {   // indeks baris (0-based dalam blok) yang perlu diperiksa
+      const out = [];
+      for (let i = 0; i < blk.length; i++) {
+        const k = str_(blk[i][0]).trim();
+        if (!k) continue;
+        const kosong = !str_(blk[i][1]).trim() || !str_(blk[i][2]).trim() || !str_(blk[i][3]).trim() || !str_(blk[i][4]).trim() || !str_(blk[i][5]).trim() || !str_(blk[i][12]).trim();
+        if (kosong || k !== k.toUpperCase().replace(/\s+/g, ' ')) out.push(i);
+      }
+      return out;
+    };
+    // KIKC (C) .. CONE (H) = kolom 3..8; KET KIKC = kolom 15; dibaca sebagai blok C..O (13 kolom) agar satu kali baca
+    let blk = sheet.getRange(start, 3, n, 13).getDisplayValues();
+    let cand = need(blk);
+    if (!cand.length) { props.setProperty('lengkapWipMs', String(Date.now())); return { success: true, diisi: 0, baris: 0 }; }
+    // Peta sumber: WOD -> RPH -> GRM (baris pertama yang cocok memenangkan WOD/GRM; RPH memakai baris paling bawah)
+    const want = {};
+    cand.forEach(function (i) { want[normKikc_(blk[i][0])] = 1; });
+    const refs = {};
+    const grab = function (rows, mapFn, src, lastWins) {
+      rows.forEach(function (r) {
+        const it = mapFn(r), k = normKikc_(it.kikc);
+        if (!k || !want[k]) return;
+        if (refs[k] && !(refs[k].src === src && lastWins)) return;
+        it.src = src; refs[k] = it;
+      });
+    };
+    try {
+      const w = getWodSheet_(), wl = w.getLastRow();
+      if (wl >= 2) grab(w.getRange(2, WOD_FIRST_COL, wl - 1, WOD_WIDTH).getDisplayValues(), mapWod_, 'WOD', false);
+    } catch (e1) { /* WOD gagal dibaca: lanjut */ }
+    try {
+      const rp = rphSheet_(SHEET_RPH);
+      if (rp && rp.getLastRow() >= 2) {
+        const c = rphCols_(rp);
+        if (c) grab(rp.getRange(2, 1, rp.getLastRow() - 1, c.n).getDisplayValues(), function (r) { return mapRph_(r, c); }, 'RPH', true);
+      }
+    } catch (e2) { /* abaikan */ }
+    try {
+      const g = getGrmSheet_();
+      if (g && g.getLastRow() >= 2) grab(g.getRange(2, GRM_FIRST_COL, g.getLastRow() - 1, GRM_WIDTH).getDisplayValues(), mapGrm_, 'GRM', false);
+    } catch (e3) { /* abaikan */ }
+    // Tulis di dalam kunci, dengan membaca ulang blok agar tidak menimpa input yang baru masuk
+    const lock = lock_();
+    let diisi = 0, baris = 0;
+    try {
+      const lr2 = sheet.getLastRow(), st2 = Math.max(2, lr2 - LENGKAP_MAKS_BARIS + 1);
+      blk = sheet.getRange(st2, 3, lr2 - st2 + 1, 13).getValues();
+      cand = need(blk);
+      cand.forEach(function (i) {
+        const r = blk[i], ref = refs[normKikc_(r[0])];
+        if (!ref) return;
+        const row = st2 + i, vals = [r[0], r[1], r[2], r[3], r[4], r[5]];   // KIKC, NO BENANG, WARNA, MESIN, KG, CONE (nilai asli)
+        let ch = false;
+        if (ref.kikc && str_(r[0]) !== ref.kikc) { vals[0] = ref.kikc; ch = true; }
+        const isi = function (j, v) { if (v && !str_(vals[j]).trim()) { vals[j] = v; diisi++; ch = true; } };
+        isi(1, ref.noBenang); isi(2, ref.warna); isi(3, ref.mesin); isi(4, ref.kg); isi(5, ref.cone);
+        if (ch) sheet.getRange(row, 3, 1, 6).setValues([vals]);
+        if (ref.ketKikc && !str_(r[12]).trim()) { sheet.getRange(row, 15).setValue(ref.ketKikc); diisi++; ch = true; }
+        if (ch) baris++;
+      });
+    } finally { unlock_(lock); }
+    props.setProperty('lengkapWipMs', String(Date.now()));
+    return { success: true, diisi: diisi, baris: baris };
+  } catch (e) { return { success: false, error: String(e && e.message || e) }; }
+}
+// Pemicu berkala (tiap 10 menit) supaya data WIP otomatis dilengkapi walau aplikasi tidak sedang dibuka. Jalankan sekali dari editor.
+function pasangPemicuLengkapiWip() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'lengkapiWipOtomatis') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('lengkapiWipOtomatis').timeBased().everyMinutes(10).create();
+  return 'Pemicu terpasang: data WIP dilengkapi tiap 10 menit.';
+}
+function lengkapiWipOtomatis() { return lengkapiWip(true); }
+
 // Dipanggil aplikasi saat dibuka dan saat tombol refresh ditekan: menyalin WOD dan RPH dari spreadsheet RPH (syncWodRph di resep.gs).
 // Tanpa force, dilewati bila sinkron terakhir kurang dari 3 menit lalu atau sedang berjalan.
 function sinkronWodRph(force) {
@@ -3335,12 +3424,14 @@ function sinkronWodRph(force) {
       hasil = syncWodRph(force ? 270000 : 200000);
       props.setProperty('wodRphSyncMs', String(Date.now()));
     } finally { bgUnlock_('rsp'); }
+    let lw = null;
+    try { lw = lengkapiWip(true); } catch (eL) { /* abaikan */ }
     try {
       const keys = ['wod', 'shl_rph', 'supmap', 'sup2'].map(function (x) { return LIST_PREFIX + x + '_n'; });
       CacheService.getScriptCache().removeAll(keys);
     } catch (e) { /* abaikan */ }
     const gagal = Object.keys(hasil).filter(function (n) { return String(hasil[n]).indexOf('GAGAL') === 0 || String(hasil[n]).indexOf('SEBAGIAN') === 0; }).map(function (n) { return n + ' ' + hasil[n]; });
-    return { success: true, skipped: false, hasil: hasil, gagal: gagal.join('; ') };
+    return { success: true, skipped: false, hasil: hasil, gagal: gagal.join('; '), lengkap: lw && lw.baris ? lw.baris : 0 };
   } catch (e) { return { success: false, error: String(e && e.message || e) }; }
 }
 
