@@ -38,6 +38,37 @@ function rspSyncWodmeta() {
 }
 
 // 3. RESEP <- RSP (B, F, G, N; kode resep G diganti kode lengkap dari sheet Query result) + Kamus (cocok D -> Kamus A atau B, ambil C) + RSP!U
+
+// Kode resep lengkap dari sheet "Query result": { bon: {NO BON: kode}, semua: [kode unik] }. Kolom dicari menurut judul ("No Bon", "Dye Rec No"); cadangan D dan F.
+function rspQueryKode_(ss) {
+  const out = { bon: {}, semua: [] };
+  const qsh = ss.getSheetByName("Query result");
+  if (!qsh || qsh.getLastRow() < 2) return out;
+  const qv = qsh.getDataRange().getValues();
+  const qh = qv[0].map(x => String(x).trim().toLowerCase());
+  let ib = qh.findIndex(x => /^no\.?\s*bon$/.test(x));
+  let ik = qh.findIndex(x => /dye\s*rec\s*no/.test(x));
+  if (ib < 0) ib = 3;
+  if (ik < 0) ik = 5;
+  const uniq = {};
+  qv.slice(1).forEach(q => {
+    const b = String(q[ib]).trim().toUpperCase(), k = String(q[ik]).trim();
+    if (!k) return;
+    if (b && !(b in out.bon)) out.bon[b] = k;
+    uniq[k.toUpperCase()] = k;
+  });
+  out.semua = Object.keys(uniq).map(x => uniq[x]);
+  return out;
+}
+function rspPilihKode_(qk, bon, kode) {
+  const k = String(kode).trim();
+  const byBon = qk.bon[String(bon).trim().toUpperCase()];
+  if (byBon) return byBon;
+  const kk = k.toUpperCase();
+  if (!kk) return k;
+  const cand = qk.semua.filter(x => x.toUpperCase().indexOf(kk) === 0);
+  return cand.length === 1 ? cand[0] : k;   // lebih dari satu kemungkinan: tidak ditebak
+}
 function rspSyncResep() {
   const ss = SpreadsheetApp.openById(RSP_ID_DB);
   const norm = v => String(v).replace(/\s+/g, " ").trim().toUpperCase();
@@ -53,22 +84,9 @@ function rspSyncResep() {
     });
   });
 
-  // Kode resep LENGKAP: sheet "Query result" (kolom D = No Bon, kolom F = Dyeing Recipe - Recipe -> Dye Rec No). Kode resep di RSP terpotong (12 karakter).
-  // Dicocokkan lewat NO BON. Bila bon tidak ada di Query result, dipakai kode dari RSP (tidak diubah).
-  const kodeLengkap = {};
-  const qsh = ss.getSheetByName("Query result");
-  if (qsh && qsh.getLastRow() > 1) {
-    const qv = qsh.getDataRange().getValues();
-    const qh = qv[0].map(x => String(x).trim().toLowerCase());
-    let ib = qh.findIndex(x => /^no\.?\s*bon$/.test(x));
-    let ik = qh.findIndex(x => /dye\s*rec\s*no/.test(x));
-    if (ib < 0) ib = 3;
-    if (ik < 0) ik = 5;
-    qv.slice(1).forEach(q => {
-      const b = String(q[ib]).trim().toUpperCase(), k = String(q[ik]).trim();
-      if (b && k && !(b in kodeLengkap)) kodeLengkap[b] = k;
-    });
-  }
+  // Kode resep LENGKAP: sheet "Query result" (kolom "Dyeing Recipe - Dye Rec No"; kolom D = No Bon). Kode resep di RSP terpotong.
+  // Dicocokkan lewat NO BON; bila bon tidak ada, dicari kode lengkap yang berawalan kode terpotong itu (dipakai bila hanya ada satu kemungkinan).
+  const qk = rspQueryKode_(ss);
 
   const data = ss.getSheetByName("RSP").getDataRange().getValues();
   const h = data[0];
@@ -78,8 +96,7 @@ function rspSyncResep() {
     .filter(r => String(r[1]).trim() !== "")
     .map(r => {
       const e = peta[norm(r[13])];
-      const kr = kodeLengkap[String(r[5]).trim().toUpperCase()];
-      return [r[1], r[5], kr !== undefined ? kr : r[6], r[13], e !== undefined ? e : "", r[20]];
+      return [r[1], r[5], rspPilihKode_(qk, r[5], r[6]), r[13], e !== undefined ? e : "", r[20]];
     });
 
   rspTulis_(ss.getSheetByName("RESEP"), [header].concat(rows), 6);

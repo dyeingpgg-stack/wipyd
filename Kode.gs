@@ -3150,7 +3150,23 @@ function getKimia(which, force) {
     try { res.syncAt = PropertiesService.getScriptProperties().getProperty('rspSyncAt') || ''; } catch (eP) { res.syncAt = ''; }
     if (which === 'booking') kimiaBookingVirtual_(res);
     if (which === 'conf') kimiaTanggalWod_(res);
-    if (which === 'resep') { try { const cl = kimiaWodmeta_().clr || {}; res.headers = res.headers.concat(['Color']); res.rows = res.rows.map(function (r) { return r.concat([cl[String(r[0]).toUpperCase().replace(/[^A-Z0-9]/g, '')] || '']); }); } catch (eC) { /* tanpa Color */ }
+    if (which === 'resep') {
+      // Kode Resep lengkap: sheet "Query result" (kolom Dye Rec No), dicocokkan lewat no bon atau awalan unik; RESEP hasil sinkron lama masih terpotong
+      try {
+        if (typeof rspQueryKode_ === 'function') {
+          const qk = rspQueryKode_(SpreadsheetApp.openById(RSP_ID_DB));
+          if (qk.semua.length) res.rows = res.rows.map(function (r) { const k = rspPilihKode_(qk, r[1], r[2]); if (k === r[2]) return r; const c = r.slice(); c[2] = k; return c; });
+        }
+      } catch (eQ) { /* kode apa adanya */ }
+      // Color dibaca dari kode resep: AH08AH10A011 -> A.H.10.A (huruf 5-6 = kode warna, 7-8 = angka, 9 = huruf); jika kode tidak sesuai pola, dipakai Color dari WODMETA
+      let clw = {}; try { clw = kimiaWodmeta_().clr || {}; } catch (eC0) { clw = {}; }
+      res.headers = res.headers.concat(['Color']);
+      res.rows = res.rows.map(function (r) {
+        const m = String(r[2]).toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^[A-Z]{2}\d{2}([A-Z])([A-Z])(\d{2})([A-Z])/);
+        const col = m ? m[1] + '.' + m[2] + '.' + m[3] + '.' + m[4] : (clw[String(r[0]).toUpperCase().replace(/[^A-Z0-9]/g, '')] || '');
+        return r.concat([col]);
+      });
+
       try { const tg = kimiaRspTgl_(), kcz = function (x) { return String(x).toUpperCase().replace(/[^A-Z0-9]/g, ''); }; res.headers = res.headers.concat(['Tgl Entry']); res.rows = res.rows.map(function (r) { return r.concat([tg[kcz(r[0]) + '|' + kcz(r[1])] || tg[kcz(r[0])] || '']); }); } catch (eT) { /* tanpa Tgl Entry */ } }
     listCachePut_(ck, res, 120);
     return res;
