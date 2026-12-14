@@ -6250,7 +6250,7 @@ var Code128 = (function () {
     function parseTabs(txt, n) {   // aturan sama dengan parseShareTabs_ di Kode.gs
       var doc = new DOMParser().parseFromString(txt, 'text/html'), out = [], hasSub = !!doc.querySelector('.tab[data-sub]');
       doc.querySelectorAll('.tab[data-view],.tab[data-grp],[data-share]').forEach(function (el) {
-        if (el.hasAttribute('data-auth') || el.getAttribute('data-share') === 'no') return;
+        if ((el.hasAttribute('data-auth') && !el.hasAttribute('data-share')) || el.getAttribute('data-share') === 'no') return;   // tab login (SPK) hanya ditawarkan bila diberi data-share
         var ds = el.getAttribute('data-share'), dv = el.getAttribute('data-view'), dg = el.getAttribute('data-grp');
         if (!ds && !dv && dg && hasSub) return;   // tombol grup pembungkus sub-tab
         var key = (ds ? ds.split('|')[0] : (dv || ('g_' + dg))).toLowerCase();

@@ -211,7 +211,7 @@ function parseShareTabs_(html, page) {
   while ((m = re.exec(html))) {
     const a = m[1], isTab = /class="[^"]*\btab\b/.test(a), ds = attr(a, 'data-share'), dv = attr(a, 'data-view'), dg = attr(a, 'data-grp');
     if (!(isTab && (dv || dg)) && !ds) continue;
-    if (/\bdata-auth=/.test(a) || ds === 'no') continue;
+    if ((/\bdata-auth=/.test(a) && !ds) || ds === 'no') continue;   // tab login (SPK) hanya ditawarkan bila diberi data-share
     if (!ds && !dv && dg && hasSub) continue;   // tombol grup yang hanya membungkus sub-tab: sub-tab-nya yang ditawarkan
     let key = (ds ? ds.split('|')[0] : (dv || ('g_' + dg))).toLowerCase();
     let label = ds && ds.indexOf('|') > 0 ? ds.split('|').slice(1).join('|') : m[2].replace(/<svg[\s\S]*?<\/svg>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();

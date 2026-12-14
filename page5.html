@@ -29,7 +29,7 @@
     var tl = [];
     try { tl = String(window.WIPYD_TABS || new URLSearchParams(location.search).get('tabs') || '').toLowerCase().split(/[\s,;]+/).filter(function (x, i, a) { return /^[a-z0-9_]+$/.test(x) && a.indexOf(x) === i; }); } catch (e) { tl = []; }
     if (tl.length) {
-      h.setAttribute('data-tabs', tl.join(','));
+      h.setAttribute('data-tabs', tl.join(',')); window.PAGES_Q = ''; try { window.PAGES_Q = String(window.WIPYD_PAGES || new URLSearchParams(location.search).get('pages') || '').replace(/[^0-9,]/g, ''); } catch (e) { } if (window.PAGES_Q) h.setAttribute('data-pages', window.PAGES_Q);
       var p4 = tl.filter(function (x) { return /^(pidang|amak|hank)$/.test(x); });
       var css = '';
       if (p4.length) {   // hanya tab Page 4 yang dibagikan yang tampil
@@ -39,7 +39,7 @@
       var G = [/^(wod|grm|plan|form|data|mesin|clp|miss)$/, /^(rph|pack|packdetil|delivery|soft)$/, /^kimia$/, /^(pidang|amak|hank)$/], gn = 0;
       ['#btnHome', '#btnPage2', '#btnPage3', '#btnPage4'].forEach(function (id, i) { if (tl.some(function (x) { return G[i].test(x); })) gn++; else css += id + '{display:none !important}'; });
       if (gn < 2) css += '.grpnav{display:none !important}';
-      var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+      var st = document.createElement('style'); st.id = 'wipydLeg'; st.textContent = css; document.head.appendChild(st);
     }
   }
 })();
@@ -1073,8 +1073,8 @@
   </main>
 
   <nav class="tabbar" aria-label="Menu SPK">
-    <button type="button" class="tab active" data-view="in" data-auth="1" hidden aria-selected="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Input Nilai</button>
-    <button type="button" class="tab" data-view="hr" data-auth="1" hidden aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8-.3 5 1.6 5 4.8"/></svg>HRMS</button>
+    <button type="button" class="tab active" data-view="in" data-share="spk_nilai|Input Nilai" data-auth="1" hidden aria-selected="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Input Nilai</button>
+    <button type="button" class="tab" data-view="hr" data-share="spk_hrms|HRMS" data-auth="1" hidden aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8-.3 5 1.6 5 4.8"/></svg>HRMS</button>
     <button type="button" class="tab tab-out" id="spkOut" data-auth="1" hidden><svg viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4M20 12H10"/></svg>Keluar</button>
   </nav>
 
