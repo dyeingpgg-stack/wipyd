@@ -36,14 +36,14 @@
     var tl = [];
     try { tl = String(window.WIPYD_TABS || new URLSearchParams(location.search).get('tabs') || '').toLowerCase().split(/[\s,;]+/).filter(function (x, i, a) { return /^[a-z0-9_]+$/.test(x) && a.indexOf(x) === i; }); } catch (e) { tl = []; }
     if (tl.length) {
-      h.setAttribute('data-tabs', tl.join(','));
+      h.setAttribute('data-tabs', tl.join(',')); window.PAGES_Q = ''; try { window.PAGES_Q = String(window.WIPYD_PAGES || new URLSearchParams(location.search).get('pages') || '').replace(/[^0-9,]/g, ''); } catch (e) { } if (window.PAGES_Q) h.setAttribute('data-pages', window.PAGES_Q);
       var hm = tl.filter(function (x) { return /^(wod|grm|plan|form|data|mesin|clp|miss)$/.test(x); });
       var DM = /^(wod|grm|clp)$/, hmMain = hm.filter(function (x) { return !DM.test(x); }), hasDat = hm.some(function (x) { return DM.test(x); });
       var css = '.tabbar .tab[data-sub]{display:none !important}.tabbar .tab[data-view]:not([data-sub])' + hmMain.map(function (x) { return ':not([data-view="' + x + '"])'; }).join('') + '{display:none !important}' + (hasDat ? '' : '.tabbar .tab[data-grp]{display:none !important}') + '.tabbar{grid-template-columns:repeat(' + Math.max(hmMain.length + (hasDat ? 1 : 0), 1) + ',1fr) !important}' + (hm.indexOf('miss') >= 0 ? 'html[data-mode="viewer"] .tabbar #tabMiss{display:flex !important}' : '');
       var G = [/^(wod|grm|plan|form|data|mesin|clp|miss)$/, /^(rph|pack|packdetil|delivery|soft)$/, /^kimia$/, /^(pidang|amak|hank)$/], gn = 0;
       ['#btnHome', '#btnPage2', '#btnPage3', '#btnPage4'].forEach(function (id, i) { if (tl.some(function (x) { return G[i].test(x); })) gn++; else css += id + '{display:none !important}'; });
       if (gn < 2) css += '.grpnav{display:none !important}';
-      var st = document.createElement('style');
+      var st = document.createElement('style'); st.id = 'wipydLeg';
       st.textContent = css;
       document.head.appendChild(st);
     }
@@ -851,7 +851,7 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
       <button type="button" class="icon-btn install" id="btnInstall" hidden aria-label="Pasang aplikasi" title="Pasang aplikasi">
         <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
       </button>
-      <button type="button" class="icon-btn admin-only" id="btnShare" aria-label="Bagikan link Viewer dan PC" title="Bagikan link Viewer dan PC">
+      <button type="button" class="icon-btn admin-only" id="btnShare" aria-label="Bagikan link" title="Bagikan link">
         <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.7l7.4-4.2M8.3 13.3l7.4 4.2"/></svg>
       </button>
       <button type="button" class="icon-btn rot" id="btnRot" hidden aria-label="Rotasi layar potret atau lanskap" title="Rotasi layar (tahan untuk otomatis)">
@@ -1318,7 +1318,7 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
       <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
       WIP<span class="bdg wipb" id="wipBadge" hidden></span>
     </button>
-    <button type="button" class="tab admin-only" id="tabMiss" data-view="miss" aria-selected="false">
+    <button type="button" class="tab admin-only" id="tabMiss" data-view="miss" data-viewer-ok="1" aria-selected="false">
       <svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
       Outstanding<span class="bdg" id="missBadge" hidden></span>
     </button>
@@ -1475,8 +1475,7 @@ if (document.documentElement.hasAttribute('data-lock')) document.querySelector('
   <div class="sheet-backdrop" id="shareSheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
     <div class="sheet">
       <h2 id="shareTitle">Bagikan link</h2>
-      <div class="sh-item" data-k="viewer"><b>Viewer</b><small>Pilih tab yang dibagikan (boleh lebih dari satu). Tanpa Input = hanya lihat.</small><div class="sh-tabs" id="shTabs"></div><small id="shWarn" hidden style="color:var(--amber)">Tab Input dipilih: link ini berupa akses Admin pada tab terpilih (bisa simpan, ubah, hapus).</small><input class="input" id="shUrlViewer" type="text" readonly aria-label="Link Viewer"><div class="sh-act"><button type="button" class="btn-sm" data-sh="copy" data-k="viewer"><span>Salin</span></button><button type="button" class="btn-sm primary" data-sh="share" data-k="viewer"><span>Bagikan</span></button></div></div>
-      <div class="sh-item" data-k="pc"><b>PC</b><small>Input SOFT dan RPH</small><input class="input" id="shUrlPc" type="text" readonly aria-label="Link PC"><div class="sh-act"><button type="button" class="btn-sm" data-sh="copy" data-k="pc"><span>Salin</span></button><button type="button" class="btn-sm primary" data-sh="share" data-k="pc"><span>Bagikan</span></button></div></div>
+      <div class="sh-item" data-k="viewer"><b>Viewer</b><small>Pilih halaman dan tab yang dibagikan (boleh lebih dari satu). Daftar dibaca otomatis dari aplikasi. Tanpa Input = hanya lihat.</small><div class="sh-tabs" id="shTabs"></div><small id="shWarn" hidden style="color:var(--amber)">Tab Input dipilih: link ini berupa akses Admin pada tab terpilih (bisa simpan, ubah, hapus).</small><input class="input" id="shUrlViewer" type="text" readonly aria-label="Link Viewer"><div class="sh-act"><button type="button" class="btn-sm" data-sh="copy" data-k="viewer"><span>Salin</span></button><button type="button" class="btn-sm primary" data-sh="share" data-k="viewer"><span>Bagikan</span></button></div></div>
       <div class="actions"><button type="button" class="btn btn-ghost" id="shareClose">Tutup</button></div>
     </div>
   </div>
@@ -6185,7 +6184,7 @@ var Code128 = (function () {
   function openPage2(tab) {   // tab (opsional): rph | pack | delivery | soft = tab awal Page 2
     if (tab) lsSet('wipyd_p2tab', tab); else lsDel('wipyd_p2tab');
     if (IN_GAS) {   // di Apps Script: alamat Page 2 diminta ke server
-      gs('getPageUrl', 2, state.mode, tab || '', TABS.join(',')).then(function (u) {
+      gs('getPageUrl', 2, state.mode, tab || '', TABS.join(','), window.PAGES_Q || '').then(function (u) {
         if (u) window.open(u, '_top'); else toast('Alamat Page 2 tidak ditemukan. Buka aplikasi lewat alamat aslinya.', 'warn', 6000);
       }).catch(function (e) { toast('Page 2 gagal dibuka. ' + errMsg(e), 'err', 6000); });
       return;
@@ -6193,35 +6192,35 @@ var Code128 = (function () {
     var q = [];
     if (state.mode === 'viewer' || state.mode === 'pc') q.push('mode=' + state.mode);
     if (tab) q.push('tab=' + tab);
-    if (TABS.length) { if (state.mode === 'admin') q.push('mode=admin'); q.push('tabs=' + TABS.join(',')); }
+    if (TABS.length) { if (state.mode === 'admin') q.push('mode=admin'); q.push('tabs=' + TABS.join(',')); if (window.PAGES_Q) q.push('pages=' + window.PAGES_Q); }
     location.href = 'page2.html' + (q.length ? '?' + q.join('&') : '');
   }
   $('#btnPage2').addEventListener('click', function () { openPage2(''); });
   $('#btnHome').addEventListener('click', function () { var m = $('#main'); if (m) m.scrollTop = 0; });
   function openPage3() {   // Page 3: Kimia
     if (IN_GAS) {
-      gs('getPageUrl', 3, state.mode, '', TABS.join(',')).then(function (u) {
+      gs('getPageUrl', 3, state.mode, '', TABS.join(','), window.PAGES_Q || '').then(function (u) {
         if (u) window.open(u, '_top'); else toast('Alamat Page 3 tidak ditemukan. Buka aplikasi lewat alamat aslinya.', 'warn', 6000);
       }).catch(function (e) { toast('Page 3 gagal dibuka. ' + errMsg(e), 'err', 6000); });
       return;
     }
-    var q3 = []; if (state.mode === 'viewer' || state.mode === 'pc') q3.push('mode=' + state.mode); if (TABS.length) { if (state.mode === 'admin') q3.push('mode=admin'); q3.push('tabs=' + TABS.join(',')); }
+    var q3 = []; if (state.mode === 'viewer' || state.mode === 'pc') q3.push('mode=' + state.mode); if (TABS.length) { if (state.mode === 'admin') q3.push('mode=admin'); q3.push('tabs=' + TABS.join(',')); if (window.PAGES_Q) q3.push('pages=' + window.PAGES_Q); }
     location.href = 'page3.html' + (q3.length ? '?' + q3.join('&') : '');
   }
   $('#btnPage3').addEventListener('click', openPage3);
   function openPage4() {   // Page 4 (sementara kosong)
     if (IN_GAS) {
-      gs('getPageUrl', 4, state.mode, '', TABS.join(',')).then(function (u) {
+      gs('getPageUrl', 4, state.mode, '', TABS.join(','), window.PAGES_Q || '').then(function (u) {
         if (u) window.open(u, '_top'); else toast('Alamat Page 4 tidak ditemukan. Buka aplikasi lewat alamat aslinya.', 'warn', 6000);
       }).catch(function (e) { toast('Page 4 gagal dibuka. ' + errMsg(e), 'err', 6000); });
       return;
     }
-    var q4 = []; if (state.mode === 'viewer' || state.mode === 'pc') q4.push('mode=' + state.mode); if (TABS.length) { if (state.mode === 'admin') q4.push('mode=admin'); q4.push('tabs=' + TABS.join(',')); }
+    var q4 = []; if (state.mode === 'viewer' || state.mode === 'pc') q4.push('mode=' + state.mode); if (TABS.length) { if (state.mode === 'admin') q4.push('mode=admin'); q4.push('tabs=' + TABS.join(',')); if (window.PAGES_Q) q4.push('pages=' + window.PAGES_Q); }
     location.href = 'page4.html' + (q4.length ? '?' + q4.join('&') : '');
   }
   function openPage5() {   // Page 5 = SPK
     if (IN_GAS) {
-      gs('getPageUrl', 5, state.mode, '', TABS.join(',')).then(function (u) {
+      gs('getPageUrl', 5, state.mode, '', TABS.join(','), window.PAGES_Q || '').then(function (u) {
         if (u) window.open(u, '_top'); else toast('Alamat SPK tidak ditemukan. Buka aplikasi lewat alamat aslinya.', 'warn', 6000);
       }).catch(function (e) { toast('SPK gagal dibuka. ' + errMsg(e), 'err', 6000); });
       return;
@@ -6233,47 +6232,81 @@ var Code128 = (function () {
   $('#sfGoSoft').addEventListener('click', function () { openPage2('soft'); });
   $('#btnMissPack').addEventListener('click', function () { openPage2('pack'); });
 
-  /* ---------- Bagikan link Viewer dan PC (hanya Admin): tombol Share membuka daftar dua link; alamat web ikut dalam teks yang dibagikan ---------- */
+  /* ---------- Bagikan link (hanya Admin): pilihan halaman, tab, dan sub-tab DIBACA OTOMATIS dari isi halaman, jadi penambahan tidak perlu mengubah daftar ---------- */
   (function () {
-    var URLS = { viewer: '', pc: '' }, LAB = { viewer: 'Viewer', pc: 'PC' }, SB = { gas: false, base: '', pc: '' };
-    var GRPN = { 1: 'Produksi', 2: 'Packing', 3: 'Kimia', 4: 'Corak', 5: 'Ringkasan' };
-    var TAB_DEFS = [['plan', 'Plan', 1], ['form', 'Input', 1], ['data', 'WIP', 1], ['mesin', 'Mesin', 1], ['wod', 'WOD', 1], ['grm', 'GRM', 1], ['clp', 'Celup', 1], ['miss', 'Outstanding', 1], ['rph', 'RPH', 2], ['pack', 'Pack', 2], ['packdetil', 'Pack Detil', 2], ['delivery', 'Delivery', 2], ['soft', 'SOFT', 2], ['kimia', 'Kimia', 3], ['pidang', 'Pidang', 4], ['amak', 'AMAK', 4], ['hank', 'HANK', 4]];   // cadangan; daftar utama dari server (SHARE_TABS)
+    var URLS = { viewer: '' }, LAB = { viewer: 'Viewer' }, SB = { gas: false, base: '' };
+    var GRPN = {};   // nomor halaman -> nama (dari tombol halaman di menu atas)
+    var TAB_DEFS = [];   // [kunci, label, halaman, admin]
     var SEL = {};
-    function homeTab(x) { return /^(wod|grm|plan|form|data|mesin|clp|miss)$/.test(x); }
-    function viewerLink() {   // tab Input dipilih = link Admin terbatas (?mode=admin&tabs=); selain itu Viewer. Semua tab (kecuali Input) = link Viewer biasa
-      var tl = TAB_DEFS.map(function (t) { return t[0]; }).filter(function (x) { return SEL[x]; });
-      if (!tl.length) return '';
-      var withForm = !!SEL.form, all = tl.length === TAB_DEFS.length, allNoForm = !withForm && tl.length === TAB_DEFS.length - 1, noHome = !tl.some(homeTab);
-      var onlyP4 = tl.every(function (x) { return /^(pidang|amak|hank)$/.test(x); });
-      if (onlyP4) { var q4 = '?mode=viewer&tabs=' + tl.join(','); return SB.gas ? SB.base + '?page=4&mode=viewer&tabs=' + tl.join(',') : SB.base + 'page4.html' + q4; }
-      var onlyKimia = tl.length === 1 && tl[0] === 'kimia';
-      if (onlyKimia) { var pm = SB.gas ? '?page=3&mode=viewer&tabs=kimia' : '?mode=viewer&tabs=kimia'; return SB.gas ? SB.base + pm : SB.base + 'page3.html' + pm; }
-      var mode = withForm ? 'admin' : 'viewer';
-      if (SB.gas) return all ? SB.base : SB.base + '?mode=' + mode + (allNoForm ? '' : '&tabs=' + tl.join(',') + (noHome ? '&page=2' : ''));
+    function pageFile(n) { return n === 1 ? 'index.html' : 'page' + n + '.html'; }
+    function pageNames() {
+      GRPN = {};
+      $$('.gbtn[data-g]').forEach(function (b) {
+        var n = parseInt(b.getAttribute('data-g'), 10), t = '';
+        b.childNodes.forEach(function (c) { if (c.nodeType === 3) t += c.textContent; });
+        if (n) GRPN[n] = t.trim() || ('Page ' + n);
+      });
+    }
+    function parseTabs(txt, n) {   // aturan sama dengan parseShareTabs_ di Kode.gs
+      var doc = new DOMParser().parseFromString(txt, 'text/html'), out = [], hasSub = !!doc.querySelector('.tab[data-sub]');
+      doc.querySelectorAll('.tab[data-view],.tab[data-grp],[data-share]').forEach(function (el) {
+        if (el.hasAttribute('data-auth') || el.getAttribute('data-share') === 'no') return;
+        var ds = el.getAttribute('data-share'), dv = el.getAttribute('data-view'), dg = el.getAttribute('data-grp');
+        if (!ds && !dv && dg && hasSub) return;   // tombol grup pembungkus sub-tab
+        var key = (ds ? ds.split('|')[0] : (dv || ('g_' + dg))).toLowerCase();
+        var c = el.cloneNode(true); c.querySelectorAll('svg').forEach(function (x) { x.remove(); });
+        var label = ds && ds.indexOf('|') > 0 ? ds.split('|').slice(1).join('|') : c.textContent.replace(/\s+/g, ' ').trim();
+        if (!/^[a-z0-9_]+$/.test(key) || !label) return;
+        out.push({ key: key, label: label, page: n, admin: el.classList.contains('admin-only') && !el.hasAttribute('data-viewer-ok') });
+      });
+      return out;
+    }
+    function discover() {   // -> Promise<[{key,label,page,admin}]>
+      pageNames();
+      if (IN_GAS) return gs('getShareTabs');
+      var ns = Object.keys(GRPN).map(Number).sort(function (a, b) { return a - b; }), seen = {}, all = [];
+      return Promise.all(ns.map(function (n) {
+        return fetch(pageFile(n), { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(); return r.text(); }).then(function (t) { return parseTabs(t, n); }).catch(function () { return []; });
+      })).then(function (parts) { parts.forEach(function (l) { l.forEach(function (t) { if (!seen[t.key]) { seen[t.key] = 1; all.push(t); } }); }); return all; });
+    }
+    function pageFileUrl(n) { return SB.gas ? SB.base + (n > 1 ? '?page=' + n : '') : SB.base + pageFile(n); }
+    function viewerLink() {   // tab admin (mis. Input) dipilih = link Admin terbatas (?mode=admin&tabs=); selain itu Viewer
+      var picked = TAB_DEFS.filter(function (t) { return SEL[t[0]]; });
+      if (!picked.length) return '';
+      var tl = picked.map(function (t) { return t[0]; });
+      var pages = []; picked.forEach(function (t) { if (pages.indexOf(t[2]) < 0) pages.push(t[2]); }); pages.sort(function (a, b) { return a - b; });
+      var nAdm = TAB_DEFS.filter(function (t) { return t[3]; }).length, withAdm = picked.some(function (t) { return t[3]; });
+      var all = tl.length === TAB_DEFS.length, allNoAdm = !withAdm && tl.length === TAB_DEFS.length - nAdm;
+      var mode = withAdm ? 'admin' : 'viewer', start = pages[0];
+      var q = ['mode=' + mode];
+      if (!allNoAdm) { q.push('tabs=' + tl.join(',')); q.push('pages=' + pages.join(',')); }
+      if (SB.gas) { if (all) return SB.base; if (allNoAdm) return SB.base + '?mode=viewer'; return SB.base + '?' + (start > 1 ? 'page=' + start + '&' : '') + q.join('&'); }
       if (all) return SB.base + 'index.html';
-      if (allNoForm) return SB.base + 'viewer.html';
-      return SB.base + (noHome ? 'page2.html' : 'index.html') + '?mode=' + mode + '&tabs=' + tl.join(',');
+      if (allNoAdm) return SB.base + 'viewer.html';
+      return SB.base + pageFile(start) + '?' + q.join('&');
     }
     function renderTabs() {
       var n = TAB_DEFS.filter(function (t) { return SEL[t[0]]; }).length;
       var order = [], byG = {};
       TAB_DEFS.forEach(function (t) { var g = t[2]; if (!byG[g]) { byG[g] = []; order.push(g); } byG[g].push(t); });
+      order.sort(function (a, b) { return a - b; });
       $('#shTabs').innerHTML = order.map(function (g) {
         var l = byG[g], on = l.every(function (t) { return SEL[t[0]]; });
-        return '<div class="sh-grp"><button type="button" class="fchip grp' + (on ? ' active' : '') + '" data-tb="g:' + g + '" aria-pressed="' + on + '">' + (GRPN[g] || g) + '</button>' +
-          l.map(function (t) { return '<button type="button" class="fchip' + (SEL[t[0]] ? ' active' : '') + '" data-tb="' + t[0] + '" aria-pressed="' + (!!SEL[t[0]]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+        return '<div class="sh-grp"><button type="button" class="fchip grp' + (on ? ' active' : '') + '" data-tb="g:' + g + '" aria-pressed="' + on + '">' + esc(GRPN[g] || ('Page ' + g)) + '</button>' +
+          l.map(function (t) { return '<button type="button" class="fchip' + (SEL[t[0]] ? ' active' : '') + '" data-tb="' + esc(t[0]) + '" aria-pressed="' + (!!SEL[t[0]]) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
       }).join('') +
         '<button type="button" class="fchip" data-tb="*">' + (n === TAB_DEFS.length ? 'Kosongkan' : 'Pilih semua') + '</button>';
+      var withAdm = TAB_DEFS.some(function (t) { return t[3] && SEL[t[0]]; });
       URLS.viewer = viewerLink();
       $('#shUrlViewer').value = URLS.viewer || 'Pilih minimal satu tab';
-      $('#shWarn').hidden = !SEL.form; LAB.viewer = SEL.form ? 'Admin terbatas' : 'Viewer';
+      $('#shWarn').hidden = !withAdm; LAB.viewer = withAdm ? 'Admin terbatas' : 'Viewer';
     }
     function getUrls() {
       if (IN_GAS) return gs('getShareUrls').then(function (u) { return u || {}; }).catch(function () { return {}; });   // di dalam iframe Apps Script alamat halaman bukan alamat web app: minta ke server
       var u = location.href.split('#')[0].split('?')[0];
-      if (/\/exec$/.test(u)) return Promise.resolve({ viewer: u + '?mode=viewer', pc: u + '?mode=pc' });
-      var base = u.replace(/(index|viewer|pc|plan|page2)\.html$/i, '').replace(/\/?$/, '/');
-      return Promise.resolve({ viewer: base + 'viewer.html', pc: base + 'pc.html', base: base });
+      if (/\/exec$/.test(u)) return Promise.resolve({ viewer: u + '?mode=viewer' });
+      var base = u.replace(/(index|viewer|pc|plan|page\d+)\.html$/i, '').replace(/\/?$/, '/');
+      return Promise.resolve({ viewer: base + 'viewer.html', base: base });
     }
     function copy(text) {
       if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
@@ -6289,17 +6322,20 @@ var Code128 = (function () {
     $('#btnShare').addEventListener('click', function () {
       if (!isAdmin()) return;
       getUrls().then(function (u) {
-        if (!u.viewer && !u.pc) { toast('Alamat link tidak ditemukan. Buka aplikasi lewat alamat aslinya lalu coba lagi.', 'warn', 6000); return; }
+        if (!u.viewer) { toast('Alamat link tidak ditemukan. Buka aplikasi lewat alamat aslinya lalu coba lagi.', 'warn', 6000); return; }
         var vu = u.viewer || '';
-        SB = { gas: /\?mode=viewer/.test(vu), base: /\?mode=viewer/.test(vu) ? vu.split('?')[0] : (u.base || vu.replace(/viewer\.html$/i, '')), pc: u.pc || '' };
-        var go = function () {
-          TAB_DEFS.forEach(function (t) { SEL[t[0]] = t[0] !== 'form'; });   // awal: semua tab kecuali Input
-          URLS.pc = u.pc || ''; $('#shUrlPc').value = URLS.pc;
+        SB = { gas: /\?mode=viewer/.test(vu), base: /\?mode=viewer/.test(vu) ? vu.split('?')[0] : (u.base || vu.replace(/viewer\.html$/i, '')) };
+        discover().then(function (l) {
+          if (!l || !l.length) throw new Error('kosong');
+          TAB_DEFS = l.map(function (t) { return [t.key, t.label, t.page, !!t.admin]; });
+        }).catch(function () {
+          pageNames();   // cadangan bila halaman tidak terbaca (offline): hanya tab halaman ini
+          TAB_DEFS = $$('.tab[data-view]').map(function (b) { var c = b.cloneNode(true); c.querySelectorAll('svg').forEach(function (x) { x.remove(); }); return [b.getAttribute('data-view'), c.textContent.replace(/\s+/g, ' ').trim(), 1, b.classList.contains('admin-only') && !b.hasAttribute('data-viewer-ok')]; }).filter(function (t) { return t[1]; });
+        }).then(function () {
+          SEL = {}; TAB_DEFS.forEach(function (t) { SEL[t[0]] = !t[3]; });   // awal: semua tab kecuali tab Admin (mis. Input)
           renderTabs();
           $('#shareSheet').classList.add('show');
-        };
-        // Daftar tab dari server (SHARE_TABS di Kode.gs): tab baru otomatis ikut; bila gagal dipakai daftar bawaan
-        if (IN_GAS) gs('getShareTabs').then(function (l) { if (l && l.length) { TAB_DEFS.length = 0; l.forEach(function (t) { TAB_DEFS.push([t.key, t.label, t.group || t.page]); }); } go(); }).catch(go); else go();
+        });
       });
     });
     $('#shareClose').addEventListener('click', closeShare);
@@ -6385,6 +6421,37 @@ var Code128 = (function () {
   setTimeout(function () { syncWr(false); }, 600);   // sinkron WOD/RPH di latar belakang saat dibuka
   setTimeout(function () { loadMiss(false); }, 2500);   // cek lot outstanding di latar belakang untuk notifikasi
   if (qLen()) flushQueue();
+})();
+</script>
+<script>
+/* Filter halaman/tab/sub-tab otomatis untuk link Bagikan (?tabs=..&pages=..). Kunci: data-share="kunci" atau data-view atau "g_"+data-grp.
+   Tab / sub-tab / halaman baru cukup diberi atribut itu: pilihan Bagikan dan penyaringannya otomatis, tanpa mengubah daftar di kode. */
+(function () {
+  var h = document.documentElement, tl = (h.getAttribute('data-tabs') || '').split(',').filter(Boolean), pg = (h.getAttribute('data-pages') || '').split(',').filter(Boolean);
+  if (!pg.length || !tl.length) return;   // link lama (tanpa pages=) memakai aturan lama
+  var leg = document.getElementById('wipydLeg'); if (leg && leg.parentNode) leg.parentNode.removeChild(leg);
+  var hide = function (el) { el.style.setProperty('display', 'none', 'important'); };
+  var gb = [].slice.call(document.querySelectorAll('.gbtn[data-g]'));
+  gb.forEach(function (b) { if (pg.indexOf(b.getAttribute('data-g')) < 0) hide(b); });
+  if (gb.filter(function (b) { return pg.indexOf(b.getAttribute('data-g')) >= 0; }).length < 2) { var gn = document.querySelector('.grpnav'); if (gn) hide(gn); }
+  var key = function (el) { var s = el.getAttribute('data-share'); if (s) return s.split('|')[0].toLowerCase(); var v = el.getAttribute('data-view'); if (v) return v.toLowerCase(); var g = el.getAttribute('data-grp'); return g ? 'g_' + g.toLowerCase() : ''; };
+  var els = [].slice.call(document.querySelectorAll('.tab[data-view],.tab[data-grp],[data-share]'));
+  var hasSub = !!document.querySelector('.tab[data-sub]');
+  var sel = tl.filter(function (x) { return els.some(function (el) { return key(el) === x; }); });
+  if (!sel.length) return;
+  var subSel = els.some(function (el) { return el.hasAttribute('data-sub') && sel.indexOf(key(el)) >= 0; });
+  els.forEach(function (el) {
+    var k = key(el); if (!k) return;
+    var cont = hasSub && el.hasAttribute('data-grp') && !el.hasAttribute('data-view') && !el.hasAttribute('data-share');
+    if (cont ? !subSel : sel.indexOf(k) < 0) hide(el);
+  });
+  var nav = document.querySelector('.tabbar');
+  if (nav) {
+    var shown = [].slice.call(nav.querySelectorAll('.tab')).filter(function (b) { return b.style.display !== 'none' && !b.hasAttribute('data-sub'); });
+    if (shown.length) nav.style.setProperty('grid-template-columns', 'repeat(' + shown.length + ',1fr)', 'important');
+    var act = nav.querySelector('.tab.active');
+    if (act && act.style.display === 'none' && shown[0]) shown[0].click();
+  }
 })();
 </script>
 </body>

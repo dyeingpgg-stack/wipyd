@@ -29,14 +29,14 @@
     var tl = [];
     try { tl = String(window.WIPYD_TABS || new URLSearchParams(location.search).get('tabs') || '').toLowerCase().split(/[\s,;]+/).filter(function (x, i, a) { return /^[a-z0-9_]+$/.test(x) && a.indexOf(x) === i; }); } catch (e) { tl = []; }
     if (tl.length) {
-      h.setAttribute('data-tabs', tl.join(','));
+      h.setAttribute('data-tabs', tl.join(',')); window.PAGES_Q = ''; try { window.PAGES_Q = String(window.WIPYD_PAGES || new URLSearchParams(location.search).get('pages') || '').replace(/[^0-9,]/g, ''); } catch (e) { } if (window.PAGES_Q) h.setAttribute('data-pages', window.PAGES_Q);
       var pt = tl.filter(function (x) { return /^(rph|pack|packdetil|delivery|soft)$/.test(x); });
       var pv = pt.map(function (x) { return x === 'packdetil' ? 'pack' : x; }).filter(function (x, i, a) { return a.indexOf(x) === i; });   // Pack Detil = sub-tab dari tab Pack
       var css = '.tabbar .tab[data-sub]{display:none !important}.tabbar .tab' + pv.map(function (x) { return ':not([data-view="' + x + '"])'; }).join('') + '{display:none !important}.tabbar{grid-template-columns:repeat(' + Math.max(pv.length, 1) + ',1fr) !important}';
       var G = [/^(wod|grm|plan|form|data|mesin|clp|miss)$/, /^(rph|pack|packdetil|delivery|soft)$/, /^kimia$/, /^(pidang|amak|hank)$/], gn = 0;
       ['#btnHome', '#btnPage2', '#btnPage3', '#btnPage4'].forEach(function (id, i) { if (tl.some(function (x) { return G[i].test(x); })) gn++; else css += id + '{display:none !important}'; });
       if (gn < 2) css += '.grpnav{display:none !important}';
-      var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+      var st = document.createElement('style'); st.id = 'wipydLeg'; st.textContent = css; document.head.appendChild(st);
     }
   }
 })();
@@ -1158,14 +1158,14 @@
     tab = typeof tab === 'string' ? tab : '';
     if (tab) lsSet('wipyd_hometab', tab); else lsDel('wipyd_hometab');
     if (IN_GAS) {
-      gs('getPageUrl', 1, MODE, tab, TABS.join(',')).then(function (u) { if (u) window.open(u, '_top'); else toast('Alamat Home tidak ditemukan.', 'warn', 5000); })
+      gs('getPageUrl', 1, MODE, tab, TABS.join(','), window.PAGES_Q || '').then(function (u) { if (u) window.open(u, '_top'); else toast('Alamat Home tidak ditemukan.', 'warn', 5000); })
         .catch(function (e) { toast('Home gagal dibuka. ' + errMsg(e), 'err', 6000); });
       return;
     }
     var q = [];
     if (MODE !== 'admin') q.push('mode=' + MODE);
     if (tab) q.push('tab=' + tab);
-    if (TABS.length) { if (MODE === 'admin') q.push('mode=admin'); q.push('tabs=' + TABS.join(',')); }
+    if (TABS.length) { if (MODE === 'admin') q.push('mode=admin'); q.push('tabs=' + TABS.join(',')); if (window.PAGES_Q) q.push('pages=' + window.PAGES_Q); }
     location.href = 'index.html' + (q.length ? '?' + q.join('&') : '');
   }
   /* ---------- Menu grup (Produksi, Packing, Kimia, Corak) ---------- */
@@ -1175,25 +1175,25 @@
     if (n === 1) lsDel('wipyd_hometab');
     if (n === 2) lsDel('wipyd_p2tab');
     if (IN_GAS) {
-      gs('getPageUrl', n, MODE, '', TABS.join(',')).then(function (u) { if (u) window.open(u, '_top'); else toast('Alamat halaman tidak ditemukan.', 'warn', 5000); })
+      gs('getPageUrl', n, MODE, '', TABS.join(','), window.PAGES_Q || '').then(function (u) { if (u) window.open(u, '_top'); else toast('Alamat halaman tidak ditemukan.', 'warn', 5000); })
         .catch(function (e) { toast('Halaman gagal dibuka. ' + errMsg(e), 'err', 6000); });
       return;
     }
     var q = [];
     if (MODE !== 'admin') q.push('mode=' + MODE);
-    if (TABS.length) { if (MODE === 'admin') q.push('mode=admin'); q.push('tabs=' + TABS.join(',')); }
+    if (TABS.length) { if (MODE === 'admin') q.push('mode=admin'); q.push('tabs=' + TABS.join(',')); if (window.PAGES_Q) q.push('pages=' + window.PAGES_Q); }
     location.href = GRP_FILES[n - 1] + (q.length ? '?' + q.join('&') : '');
   }
   $$('#grpNav .gbtn').forEach(function (b) { b.addEventListener('click', function () { grpOpen(parseInt(b.getAttribute('data-g'), 10)); }); });
   function openPage3() {   // Page 3: Kimia (daftar tab terbatas ikut dibawa)
     if (IN_GAS) {
-      gs('getPageUrl', 3, MODE, '', TABS.join(',')).then(function (u) { if (u) window.open(u, '_top'); else toast('Alamat Page 3 tidak ditemukan.', 'warn', 5000); })
+      gs('getPageUrl', 3, MODE, '', TABS.join(','), window.PAGES_Q || '').then(function (u) { if (u) window.open(u, '_top'); else toast('Alamat Page 3 tidak ditemukan.', 'warn', 5000); })
         .catch(function (e) { toast('Page 3 gagal dibuka. ' + errMsg(e), 'err', 6000); });
       return;
     }
     var q = [];
     if (MODE !== 'admin') q.push('mode=' + MODE);
-    if (TABS.length) { if (MODE === 'admin') q.push('mode=admin'); q.push('tabs=' + TABS.join(',')); }
+    if (TABS.length) { if (MODE === 'admin') q.push('mode=admin'); q.push('tabs=' + TABS.join(',')); if (window.PAGES_Q) q.push('pages=' + window.PAGES_Q); }
     location.href = 'page3.html' + (q.length ? '?' + q.join('&') : '');
   }
 
@@ -2197,6 +2197,37 @@
   showView(startTab);
   if (MODE !== 'pc') setTimeout(function () { syncWr(false); }, 600);
   if (MODE !== 'pc') setTimeout(function () { loadList('pack'); }, 1200);   // Pack disiapkan di latar belakang
+})();
+</script>
+<script>
+/* Filter halaman/tab/sub-tab otomatis untuk link Bagikan (?tabs=..&pages=..). Kunci: data-share="kunci" atau data-view atau "g_"+data-grp.
+   Tab / sub-tab / halaman baru cukup diberi atribut itu: pilihan Bagikan dan penyaringannya otomatis, tanpa mengubah daftar di kode. */
+(function () {
+  var h = document.documentElement, tl = (h.getAttribute('data-tabs') || '').split(',').filter(Boolean), pg = (h.getAttribute('data-pages') || '').split(',').filter(Boolean);
+  if (!pg.length || !tl.length) return;   // link lama (tanpa pages=) memakai aturan lama
+  var leg = document.getElementById('wipydLeg'); if (leg && leg.parentNode) leg.parentNode.removeChild(leg);
+  var hide = function (el) { el.style.setProperty('display', 'none', 'important'); };
+  var gb = [].slice.call(document.querySelectorAll('.gbtn[data-g]'));
+  gb.forEach(function (b) { if (pg.indexOf(b.getAttribute('data-g')) < 0) hide(b); });
+  if (gb.filter(function (b) { return pg.indexOf(b.getAttribute('data-g')) >= 0; }).length < 2) { var gn = document.querySelector('.grpnav'); if (gn) hide(gn); }
+  var key = function (el) { var s = el.getAttribute('data-share'); if (s) return s.split('|')[0].toLowerCase(); var v = el.getAttribute('data-view'); if (v) return v.toLowerCase(); var g = el.getAttribute('data-grp'); return g ? 'g_' + g.toLowerCase() : ''; };
+  var els = [].slice.call(document.querySelectorAll('.tab[data-view],.tab[data-grp],[data-share]'));
+  var hasSub = !!document.querySelector('.tab[data-sub]');
+  var sel = tl.filter(function (x) { return els.some(function (el) { return key(el) === x; }); });
+  if (!sel.length) return;
+  var subSel = els.some(function (el) { return el.hasAttribute('data-sub') && sel.indexOf(key(el)) >= 0; });
+  els.forEach(function (el) {
+    var k = key(el); if (!k) return;
+    var cont = hasSub && el.hasAttribute('data-grp') && !el.hasAttribute('data-view') && !el.hasAttribute('data-share');
+    if (cont ? !subSel : sel.indexOf(k) < 0) hide(el);
+  });
+  var nav = document.querySelector('.tabbar');
+  if (nav) {
+    var shown = [].slice.call(nav.querySelectorAll('.tab')).filter(function (b) { return b.style.display !== 'none' && !b.hasAttribute('data-sub'); });
+    if (shown.length) nav.style.setProperty('grid-template-columns', 'repeat(' + shown.length + ',1fr)', 'important');
+    var act = nav.querySelector('.tab.active');
+    if (act && act.style.display === 'none' && shown[0]) shown[0].click();
+  }
 })();
 </script>
 </body>

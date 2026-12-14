@@ -104,7 +104,7 @@ const COL_PACK = 16;             // kolom P = Tanggal Pack (diisi dari sheet PAC
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.fn === 'ping') return json_({ ok: true, result: 'pong' });
-  let page = HtmlService.createHtmlOutputFromFile(str_(p.page) === '2' ? 'Page2' : str_(p.page) === '3' ? 'Page3' : str_(p.page) === '4' ? 'Page4' : str_(p.page) === '5' ? 'Page5' : 'Index');   // ?page=2 = Page 2 (Pack, RPH); ?page=3 = Page 3 (Kimia)
+  let page = HtmlService.createHtmlOutputFromFile(pageFileName_(p.page));   // ?page=2 = Page 2 (Pack, RPH); ?page=3 = Page 3 (Kimia)
   // Link Viewer: <URL web app>?mode=viewer. Halaman Apps Script berada di dalam iframe sehingga ?mode= tidak terbaca oleh halaman,
   // jadi server menyisipkan tandanya. Tanpa ?mode= (link utama) aplikasi terbuka sebagai Admin.
   const want = str_(p.mode).toLowerCase();
@@ -114,6 +114,10 @@ function doGet(e) {
   const tl = cleanTabs_(p.tabs);
   if ((want === 'viewer' || want === 'admin') && tl.length) {   // tabs + mode=admin = tab Input ikut dibagikan (akses Admin hanya pada tab terpilih)   // Viewer terbatas: ?mode=viewer&tabs=plan,mesin
     page = HtmlService.createHtmlOutput(page.getContent().replace('<head>', '<head><script>window.WIPYD_TABS="' + tl.join(',') + '";</script>'));
+  }
+  const pgs = str_(p.pages).replace(/[^0-9,]/g, '');
+  if (pgs && (want === 'viewer' || want === 'admin') && tl.length) {   // halaman yang dibagikan (Bagikan link): dipakai halaman untuk menyembunyikan tombol halaman lain
+    page = HtmlService.createHtmlOutput(page.getContent().replace('<head>', '<head><script>window.WIPYD_PAGES="' + pgs + '";</script>'));
   }
   const tab = str_(p.tab).toLowerCase();
   if (str_(p.page) === '2' && /^(rph|pack|packdetil|delivery|soft)$/.test(tab)) {   // tab awal Page 2 (mis. tombol SOFT di Input)
@@ -182,7 +186,7 @@ const API_FUNCS = {
   spkEmpUpd: function (a) { return spkEmpUpd(a[0], a[1], a[2], a[3]); },
   spkEmpTog: function (a) { return spkEmpTog(a[0], a[1], a[2], a[3], a[4]); },
   spkEmpDel: function (a) { return spkEmpDel(a[0], a[1], a[2]); },
-  getPageUrl: function (a) { return getPageUrl(a[0], a[1], a[2], a[3]); },
+  getPageUrl: function (a) { return getPageUrl(a[0], a[1], a[2], a[3], a[4]); },
   planHilangTindak: function (a) { return planHilangTindak(a[0], a[1], a[2]); },
   hapusPlanLot: function (a) { return hapusPlanLot(a[0], a[1], a[2]); },
   setStatusLot: function (a) { return setStatusLot(a[0], a[1], a[2], a[3]); },
@@ -196,25 +200,45 @@ const API_FUNCS = {
 
 // Alamat link Viewer (URL web app + ?mode=viewer). Dipakai tombol Bagikan di aplikasi Admin.
 // tabs (opsional) = Viewer terbatas, mis. 'plan,mesin' (hanya tab Plan dan Mesin yang tampil)
-// DAFTAR TAB UNTUK TOMBOL SHARE ("Bagikan link"): SATU-SATUNYA daftar tab. Tab baru cukup ditambahkan SATU baris di sini:
-// otomatis muncul di pilihan tab (dikelompokkan per grup) dan dikenali link-nya.
-// [kunci, label, halaman, grup]  (halaman 1 = Home, 2 = Page 2, 3 = Page 3, 4 = Page 4, 5 = Page 5)
-const SHARE_GROUPS = { 1: 'Produksi', 2: 'Packing', 3: 'Kimia', 4: 'Corak', 5: 'Ringkasan' };
-const SHARE_TABS = [
-  ['plan', 'Plan', 1], ['form', 'Input', 1], ['data', 'WIP', 1], ['mesin', 'Mesin', 1], ['wod', 'WOD', 1], ['grm', 'GRM', 1], ['clp', 'Celup', 1], ['miss', 'Outstanding', 1],
-  ['rph', 'RPH', 2], ['pack', 'Pack', 2], ['packdetil', 'Pack Detil', 2], ['delivery', 'Delivery', 2], ['soft', 'SOFT', 2],
-  ['kimia', 'Kimia', 3],
-  ['pidang', 'Pidang', 4], ['amak', 'AMAK', 4], ['goyor', 'GOYOR', 4], ['master', 'Masterpiece', 4]
-];
-function getShareTabs() { return SHARE_TABS.map(function (t) { return { key: t[0], label: t[1], page: t[2], group: t[3] || SHARE_GROUPS[t[2]] || '' }; }); }
-function cleanTabs_(t) {
-  const ok = SHARE_TABS.map(function (x) { return x[0]; });
-  return str_(t).toLowerCase().split(/[\s,;]+/).filter(function (x, i, a) { return ok.indexOf(x) >= 0 && a.indexOf(x) === i; });
+// DAFTAR TAB UNTUK TOMBOL SHARE ("Bagikan link"): OTOMATIS, dibaca dari isi halaman (Index, Page2, Page3, ...).
+// Tab baru = tombol <button class="tab" data-view="kunci"> (atau data-grp="..."); sub-tab / bagian lain cukup diberi atribut data-share="kunci|Label".
+// Halaman baru = berkas HTML bernama Page6, Page7, ... (tombol halamannya di menu atas dengan data-g="6"). Tidak ada daftar yang perlu diubah.
+function pageFileName_(p) { const n = parseInt(str_(p), 10); return n >= 2 && n <= 20 ? 'Page' + n : 'Index'; }
+function parseShareTabs_(html, page) {
+  const out = [], hasSub = /<button\b[^>]*\bdata-sub=/i.test(html), re = /<button\b([^>]*)>([\s\S]*?)<\/button>/gi;
+  let m;
+  const attr = function (a, n) { const x = a.match(new RegExp('\\b' + n + '="([^"]*)"')); return x ? x[1] : null; };
+  while ((m = re.exec(html))) {
+    const a = m[1], isTab = /class="[^"]*\btab\b/.test(a), ds = attr(a, 'data-share'), dv = attr(a, 'data-view'), dg = attr(a, 'data-grp');
+    if (!(isTab && (dv || dg)) && !ds) continue;
+    if (/\bdata-auth=/.test(a) || ds === 'no') continue;
+    if (!ds && !dv && dg && hasSub) continue;   // tombol grup yang hanya membungkus sub-tab: sub-tab-nya yang ditawarkan
+    let key = (ds ? ds.split('|')[0] : (dv || ('g_' + dg))).toLowerCase();
+    let label = ds && ds.indexOf('|') > 0 ? ds.split('|').slice(1).join('|') : m[2].replace(/<svg[\s\S]*?<\/svg>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    if (!/^[a-z0-9_]+$/.test(key) || !label) continue;
+    out.push({ key: key, label: label, page: page, admin: /\badmin-only\b/.test(a) && !/\bdata-viewer-ok=/.test(a) });
+  }
+  return out;
+}
+function getShareTabs() {
+  const cache = CacheService.getScriptCache(), ck = 'sharetabs_v1', hit = cache.get(ck);
+  if (hit) { try { return JSON.parse(hit); } catch (e) { /* hitung ulang */ } }
+  const out = [], seen = {};
+  for (let n = 1; n <= 20; n++) {
+    let html = '';
+    try { html = HtmlService.createHtmlOutputFromFile(n === 1 ? 'Index' : 'Page' + n).getContent(); } catch (e) { if (n > 1) break; else continue; }
+    parseShareTabs_(html, n).forEach(function (t) { if (!seen[t.key]) { seen[t.key] = 1; out.push(t); } });
+  }
+  try { cache.put(ck, JSON.stringify(out), 600); } catch (e) { /* abaikan */ }
+  return out;
+}
+function cleanTabs_(t) {   // kunci tab = huruf kecil, angka, garis bawah (daftar tab dibaca otomatis dari halaman)
+  return str_(t).toLowerCase().split(/[\s,;]+/).filter(function (x, i, a) { return /^[a-z0-9_]+$/.test(x) && a.indexOf(x) === i; });
 }
 // Dua link untuk tombol Share: Viewer dan PC (URL web app)
 function getShareUrls() {
   const u = ScriptApp.getService().getUrl();
-  return u ? { viewer: u + '?mode=viewer', pc: u + '?mode=pc' } : {};
+  return u ? { viewer: u + '?mode=viewer' } : {};
 }
 function getViewerUrl(tabs) {
   const u = ScriptApp.getService().getUrl();
@@ -223,17 +247,17 @@ function getViewerUrl(tabs) {
 }
 
 // Alamat halaman aplikasi (URL web app + ?page=2 dan/atau ?mode=viewer). Dipakai tombol pindah halaman.
-function getPageUrl(page, mode, tab, tabs) {
+function getPageUrl(page, mode, tab, tabs, pages) {
   const u = ScriptApp.getService().getUrl();
   if (!u) return '';
   const q = [];
-  if (String(page) === '2' || String(page) === '3' || String(page) === '4' || String(page) === '5') q.push('page=' + String(page));
+  if (parseInt(String(page), 10) >= 2) q.push('page=' + parseInt(String(page), 10));
   const tl0 = cleanTabs_(tabs);
   if (str_(mode) === 'viewer' || str_(mode) === 'pc' || (str_(mode) === 'admin' && tl0.length)) q.push('mode=' + str_(mode));
   if (String(page) === '2' && /^(rph|pack|packdetil|delivery|soft)$/.test(str_(tab).toLowerCase())) q.push('tab=' + str_(tab).toLowerCase());
   if (String(page) !== '2' && /^(inputsoft|miss)$/.test(str_(tab).toLowerCase())) q.push('tab=' + str_(tab).toLowerCase());   // Home: tab awal Input SOFT / Outstanding
   const tl = cleanTabs_(tabs);
-  if ((str_(mode) === 'viewer' || str_(mode) === 'admin') && tl.length) q.push('tabs=' + tl.join(','));   // Viewer terbatas: daftar tab ikut dibawa saat pindah halaman
+  if ((str_(mode) === 'viewer' || str_(mode) === 'admin') && tl.length) { q.push('tabs=' + tl.join(',')); const pg = str_(pages).replace(/[^0-9,]/g, ''); if (pg) q.push('pages=' + pg); }   // Viewer terbatas: daftar tab ikut dibawa saat pindah halaman
   return u + (q.length ? '?' + q.join('&') : '');
 }
 
@@ -3683,6 +3707,30 @@ function kimiaKritikal_() {
       }
     }
   } catch (eB) { baru = []; }
+  // KG (stok tersedia di GKD) mengacu pada STOCK AKHIR periode terbaru di tab Mutasi: sel KG yang kosong / "-" / 0 diisi dari sana (gram -> kg).
+  // AFS (KG - Booking) dan Sisa Stok GKD+GKI ikut dihitung hanya bila selnya juga kosong; isi rumus sheet yang sudah ada tidak diubah.
+  let dariMutasi = 0;
+  try {
+    const nk2 = function (x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().toUpperCase(); };
+    const fi2 = function (re) { return d.headers.findIndex(function (h) { return re.test(h); }); };
+    const iKg = fi2(/^KG$/i), iAfs = fi2(/^STOK GKD DIKURANGI BOOKING/i), iSisa = fi2(/^SISA STOK/i), iGki = fi2(/^STOK GKI/i);
+    let iBk = fi2(/^BOOKING KIMIA DI ERP/i); if (iBk < 0) iBk = fi2(/^BOOKING$/i);
+    const kosong = function (x) { return /^[\s\-\u2013.,0]*$/.test(String(x == null ? '' : x)); };
+    const num = function (x) { const n = parseFloat(String(x).replace(/[^\d.,\-]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+    const fmt = function (n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ','); };
+    if (iKg >= 0) {
+      const stok = {};
+      kimiaMutasi_().rows.forEach(function (r) { const k = nk2(r[3]); if (!(k in stok)) stok[k] = mutasiNum_(r[10]) / 1000; });   // baris pertama per nama = periode terbaru
+      const tot = nk2(d.headers[0]);
+      d.rows.forEach(function (row) {
+        const k = nk2(row[0]);
+        if (!k || k === tot || /^TOTAL\b/.test(k) || !(stok[k] > 0) || !kosong(row[iKg])) return;
+        row[iKg] = fmt(stok[k]); dariMutasi++;
+        if (iAfs >= 0 && kosong(row[iAfs]) && iBk >= 0) row[iAfs] = fmt(stok[k] - num(row[iBk]));
+        if (iSisa >= 0 && iAfs >= 0 && kosong(row[iSisa]) && !kosong(row[iAfs])) row[iSisa] = fmt(num(row[iAfs]) + (iGki >= 0 ? num(row[iGki]) : 0));
+      });
+    }
+  } catch (eK) { /* tanpa pengisian dari Mutasi */ }
   const info = d.info + (baru.length ? (d.info ? ' \u00b7 ' : '') + baru.length + ' item baru dari Booking' : '');
   return { success: true, headers: d.headers, rows: d.rows, total: d.rows.length, name: 'Kritikal', info: info };
 }
