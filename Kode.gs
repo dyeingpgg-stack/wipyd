@@ -3625,14 +3625,54 @@ function kimiaKritikal_() {
   if (!ss) throw new Error('Spreadsheet Kritikal tidak bisa dibuka (cek ID dan izin akses): ' + err);
   const sh = findSheet_(ss, 'Kritikal');
   if (!sh) throw new Error('Sheet "Kritikal" tidak ditemukan di spreadsheet ' + ss.getName() + '.');
-  const lr = sh.getLastRow();
-  if (lr < 1) return { success: true, headers: [], rows: [], total: 0, name: 'Kritikal', info: '' };
-  const v = sh.getRange(1, 1, lr, 11).getDisplayValues();
   const clean = function (x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); };
-  const headers = v[0].map(function (x, i) { return clean(x) || ('KOLOM ' + (i + 1)); });
-  const info = lr >= 2 ? [clean(v[1][0]), clean(v[1][1]) ? 'TOTAL ' + clean(v[1][1]) + ' ' + headers[1] : ''].filter(function (x) { return x; }).join(' \u00b7 ') : '';
-  const rows = v.slice(2).map(function (r) { return r.map(clean); }).filter(function (r) { return r[0] !== ''; });
-  return { success: true, headers: headers, rows: rows, total: rows.length, name: 'Kritikal', info: info };
+  const baca = function () {
+    const lr = sh.getLastRow();
+    if (lr < 1) return null;
+    const v = sh.getRange(1, 1, lr, 11).getDisplayValues();
+    const headers = v[0].map(function (x, i) { return clean(x) || ('KOLOM ' + (i + 1)); });
+    const info = lr >= 2 ? [clean(v[1][0]), clean(v[1][1]) ? 'TOTAL ' + clean(v[1][1]) + ' ' + headers[1] : ''].filter(function (x) { return x; }).join(' \u00b7 ') : '';
+    const rows = v.slice(2).map(function (r) { return r.map(clean); }).filter(function (r) { return r[0] !== ''; });
+    return { v: v, headers: headers, info: info, rows: rows };
+  };
+  let d = baca();
+  if (!d) return { success: true, headers: [], rows: [], total: 0, name: 'Kritikal', info: '' };
+  // Item baru otomatis: item yang punya Booking (sheet Booking RESEPDB) tetapi namanya belum ada di kolom A sheet Kritikal ditambahkan di baris paling bawah.
+  // Nama ditulis ke sheet bila diizinkan (rumus sheet yang ikut terisi akan terbaca); bila gagal menulis, baris tetap ditampilkan (virtual) dengan Booking dari tab Booking.
+  let baru = [], tambahan = 0;
+  try {
+    const nk = function (x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().toUpperCase(); };
+    const bs = SpreadsheetApp.openById(RSP_ID_DB).getSheetByName('Booking');
+    if (bs && bs.getLastRow() >= 2) {
+      const bv = bs.getRange(2, 3, bs.getLastRow() - 1, 2).getValues();
+      const bk = {}, nama = {};
+      bv.forEach(function (r) {
+        const k = nk(r[0]); if (!k) return;
+        const g = typeof r[1] === 'number' ? r[1] : parseFloat(String(r[1]).replace(/\./g, '').replace(',', '.'));
+        if (g > 0) { bk[k] = (bk[k] || 0) + g; nama[k] = clean(r[0]); }
+      });
+      const ada = {}; d.rows.forEach(function (r) { ada[nk(r[0])] = 1; });
+      Object.keys(bk).forEach(function (k) { if (!ada[k] && !/^TOTAL\b/.test(k) && k !== nk(d.headers[0])) baru.push({ k: k, nama: nama[k], kg: bk[k] / 1000 }); });
+      if (baru.length) {
+        let lastA = 0; d.v.forEach(function (r, i) { if (clean(r[0]) !== '') lastA = i + 1; });
+        try {
+          sh.getRange(lastA + 1, 1, baru.length, 1).setValues(baru.map(function (x) { return [x.nama]; }));
+          SpreadsheetApp.flush();
+          const d2 = baca(); if (d2) { d = d2; tambahan = baru.length; }
+        } catch (eW) { /* tidak boleh menulis: tampilkan virtual */ }
+        const ada2 = {}; d.rows.forEach(function (r) { ada2[nk(r[0])] = 1; });
+        const iBk = d.headers.findIndex(function (h) { return /^BOOKING KIMIA DI ERP/i.test(h); });
+        const idx = iBk >= 0 ? iBk : d.headers.findIndex(function (h) { return /^BOOKING$/i.test(h); });
+        baru.forEach(function (x) {
+          const fmt = x.kg.toFixed(2).replace('.', ',');
+          if (!ada2[x.k]) { const r = []; for (let i = 0; i < 11; i++) r.push(''); r[0] = x.nama; if (idx >= 0) r[idx] = fmt; d.rows.push(r); }
+          else if (idx >= 0) d.rows.forEach(function (r) { if (nk(r[0]) === x.k && !r[idx]) r[idx] = fmt; });   // rumus sheet belum terisi: pakai Booking dari tab Booking
+        });
+      }
+    }
+  } catch (eB) { baru = []; }
+  const info = d.info + (baru.length ? (d.info ? ' \u00b7 ' : '') + baru.length + ' item baru dari Booking' : '');
+  return { success: true, headers: d.headers, rows: d.rows, total: d.rows.length, name: 'Kritikal', info: info };
 }
 
 
