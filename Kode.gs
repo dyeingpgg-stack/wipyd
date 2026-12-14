@@ -3661,12 +3661,24 @@ function kimiaKritikal_() {
           const d2 = baca(); if (d2) { d = d2; tambahan = baru.length; }
         } catch (eW) { /* tidak boleh menulis: tampilkan virtual */ }
         const ada2 = {}; d.rows.forEach(function (r) { ada2[nk(r[0])] = 1; });
-        const iBk = d.headers.findIndex(function (h) { return /^BOOKING KIMIA DI ERP/i.test(h); });
-        const idx = iBk >= 0 ? iBk : d.headers.findIndex(function (h) { return /^BOOKING$/i.test(h); });
+        const fi = function (re) { return d.headers.findIndex(function (h) { return re.test(h); }); };
+        let idx = fi(/^BOOKING KIMIA DI ERP/i); if (idx < 0) idx = fi(/^BOOKING$/i);
+        const iKg = fi(/^KG$/i), iAfs = fi(/^STOK GKD DIKURANGI BOOKING/i), iSisa = fi(/^SISA STOK/i), iGki = fi(/^STOK GKI/i);
+        const kosong = function (x) { return /^[\s\-\u2013.,0]*$/.test(String(x == null ? '' : x)); };   // "", "-", "0", "0,00"
+        const num = function (x) { const n = parseFloat(String(x).replace(/[^\d.,\-]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+        const fmt = function (n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ','); };
+        // stok GKD item baru: STOCK AKHIR periode terbaru di sheet MUTASI (gram -> kg)
+        const stok = {};
+        try { kimiaMutasi_().rows.forEach(function (r) { const k = nk(r[3]); if (!(k in stok)) stok[k] = mutasiNum_(r[10]) / 1000; }); } catch (eM) { /* tanpa stok */ }
         baru.forEach(function (x) {
-          const fmt = x.kg.toFixed(2).replace('.', ',');
-          if (!ada2[x.k]) { const r = []; for (let i = 0; i < 11; i++) r.push(''); r[0] = x.nama; if (idx >= 0) r[idx] = fmt; d.rows.push(r); }
-          else if (idx >= 0) d.rows.forEach(function (r) { if (nk(r[0]) === x.k && !r[idx]) r[idx] = fmt; });   // rumus sheet belum terisi: pakai Booking dari tab Booking
+          let row = null;
+          if (!ada2[x.k]) { row = []; for (let i = 0; i < 11; i++) row.push(''); row[0] = x.nama; d.rows.push(row); }
+          else d.rows.forEach(function (r) { if (nk(r[0]) === x.k) row = r; });
+          if (!row) return;
+          if (idx >= 0 && kosong(row[idx])) row[idx] = fmt(x.kg);   // rumus sheet belum terisi: pakai Booking dari tab Booking
+          if (iKg >= 0 && kosong(row[iKg]) && stok[x.k] > 0) row[iKg] = fmt(stok[x.k]);
+          if (iAfs >= 0 && kosong(row[iAfs]) && iKg >= 0 && idx >= 0 && !kosong(row[iKg])) row[iAfs] = fmt(num(row[iKg]) - num(row[idx]));
+          if (iSisa >= 0 && kosong(row[iSisa]) && iAfs >= 0 && !kosong(row[iAfs])) row[iSisa] = fmt(num(row[iAfs]) + (iGki >= 0 ? num(row[iGki]) : 0));
         });
       }
     }
