@@ -1296,11 +1296,42 @@
   }
   function inLoad() { if (!NL.form) nlLoad(''); }
   $('#nlAs').addEventListener('change', function () { NL.form = null; nlLoad(this.value); });
+  /* Input nilai: tombol angka 1-5 di keyboard mengisi Nilai 1 lalu Nilai 2 (otomatis pindah), setelah keduanya terisi otomatis ke karyawan berikutnya
+     yang belum lengkap; bila semua sudah lengkap, draf peninjauan terbuka. Draf hanya bisa dikirim ke spreadsheet bila SEMUA karyawan sudah dinilai. */
+  function nlFirstOpen(from) {   // indeks karyawan pertama yang belum lengkap, dimulai sesudah "from" (berputar); -1 bila semua lengkap
+    var n = nlTotal();
+    for (var k = 1; k <= n; k++) { var i = (from + k) % n, s = NL.sc[NL.form.employees[i].key]; if (!(s && s[0] && s[1])) return i; }
+    return -1;
+  }
+  function nlOpenReview() { nlReviewDraw(); $('#nlForm').hidden = true; $('#nlRev').hidden = false; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function nlSet(q, n) {
+    var em = NL.form.employees[NL.i], s = NL.sc[em.key] || [0, 0];
+    s[q - 1] = n; NL.sc[em.key] = s; nlDraftSave(); nlJumpFill(); nlDraw();
+    if (q === 1 && !s[1]) { var q2 = $('#nlQ2'); if (q2 && q2.scrollIntoView) q2.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }   // Nilai 1 terisi: otomatis ke Nilai 2
+    if (s[0] && s[1]) setTimeout(function () {
+      if (NL.form.employees[NL.i] !== em || $('#nlForm').hidden) return;
+      var nx = nlFirstOpen(NL.i);
+      if (nx < 0) nlOpenReview(); else nlGo(nx);   // kedua nilai terisi: karyawan berikutnya; semua lengkap: tinjau draf untuk koreksi
+    }, 320);
+  }
   $('#nlForm').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('.nl-sc button') : null; if (!b || b.disabled) return;
-    var q = +b.parentNode.getAttribute('data-q'), n = +b.getAttribute('data-n'), em = NL.form.employees[NL.i], s = NL.sc[em.key] || [0, 0];
-    s[q - 1] = n; NL.sc[em.key] = s; nlDraftSave(); nlJumpFill(); nlDraw();
-    if (s[0] && s[1] && NL.i < nlTotal() - 1) setTimeout(function () { if (NL.form.employees[NL.i] === em) nlGo(NL.i + 1); }, 320);   // lanjut otomatis setelah kedua nilai terisi
+    nlSet(+b.parentNode.getAttribute('data-q'), +b.getAttribute('data-n'));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!NL.form || !NL.form.canEdit || $('#nlForm').hidden || !$('#nlForm').offsetParent || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target, tg = t && t.tagName;
+    if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || (t && t.isContentEditable)) return;
+    if (document.querySelector('.modal.show,.sheet-backdrop.show')) return;
+    var em = NL.form.employees[NL.i], s = NL.sc[em.key] || [0, 0], n = /^[1-5]$/.test(e.key) ? +e.key : (/^Numpad[1-5]$/.test(e.code) ? +e.code.slice(6) : 0);
+    if (n) {
+      e.preventDefault();
+      if (s[0] && s[1]) { s = [0, 0]; NL.sc[em.key] = s; }   // koreksi: angka baru memulai ulang dari Nilai 1
+      nlSet(!s[0] ? 1 : 2, n);
+    } else if (e.key === 'Backspace') { e.preventDefault(); if (s[1]) s[1] = 0; else s[0] = 0; NL.sc[em.key] = s; nlDraftSave(); nlJumpFill(); nlDraw(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); nlGo(NL.i - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); nlGo(NL.i + 1); }
+    else if (e.key === 'Enter' && nlDone() > 0) { e.preventDefault(); nlOpenReview(); }
   });
   $('#nlPrev').addEventListener('click', function () { nlGo(NL.i - 1); });
   $('#nlNext').addEventListener('click', function () { nlGo(NL.i + 1); });
@@ -1313,19 +1344,22 @@
   });
   function nlReviewDraw() {
     var f = NL.form, d = nlDone(), n = nlTotal();
-    $('#nlSum').innerHTML = '<b>' + d + '</b> dari <b>' + n + '</b> karyawan sudah dinilai lengkap' + (n - d ? ' · <span style="color:#ff8da1">' + (n - d) + ' belum lengkap (tidak ikut disimpan)</span>' : '') + '.';
+    $('#nlSum').innerHTML = '<b>' + d + '</b> dari <b>' + n + '</b> karyawan sudah dinilai lengkap' + (n - d ? ' · <span style="color:#ff8da1">' + (n - d) + ' belum lengkap: draf belum bisa dikirim ke spreadsheet sebelum semua karyawan dinilai</span>' : ' · <span style="color:#7ef0b5">semua lengkap. Periksa, koreksi bila perlu (klik nama), lalu kirim.</span>') + '.';
     $('#nlRB').innerHTML = f.employees.map(function (e, i) {
       var s = NL.sc[e.key] || [0, 0], ok = s[0] && s[1], pl = function (v) { return v ? '<span class="pill p' + v + '">' + v + '</span>' : '-'; };
       return '<tr' + (ok ? '' : ' class="miss"') + '><td>' + (i + 1) + '</td><td class="nm" data-g="' + i + '">' + esc(e.nama) + '</td><td>' + pl(s[0]) + '</td><td>' + pl(s[1]) + '</td><td>' + (ok ? s[0] + s[1] : '-') + '</td><td>' + (ok ? '' : 'Belum lengkap') + '</td></tr>';
     }).join('');
-    $('#nlSave').disabled = !f.canEdit || !d;
+    $('#nlSave').disabled = !f.canEdit || d !== n;
+    $('#nlSave').textContent = d === n ? 'Simpan ke spreadsheet' : 'Lengkapi ' + (n - d) + ' karyawan lagi';
+    $('#nlBack').textContent = d === n ? 'Kembali menilai' : 'Lanjut menilai';
   }
   $('#nlReview').addEventListener('click', function () { nlReviewDraw(); $('#nlForm').hidden = true; $('#nlRev').hidden = false; });
-  $('#nlBack').addEventListener('click', function () { $('#nlRev').hidden = true; $('#nlForm').hidden = false; });
+  $('#nlBack').addEventListener('click', function () { $('#nlRev').hidden = true; $('#nlForm').hidden = false; var o = nlDone() === nlTotal() ? -1 : nlFirstOpen(NL.i - 1 < 0 ? nlTotal() - 1 : NL.i - 1); if (o >= 0) nlGo(o); });
   $('#nlRB').addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('[data-g]') : null; if (t) { $('#nlRev').hidden = true; $('#nlForm').hidden = false; nlGo(+t.getAttribute('data-g')); } });
   $('#nlSave').addEventListener('click', function () {
     var f = NL.form, recs = f.employees.filter(function (e) { var s = NL.sc[e.key]; return s && s[0] && s[1]; }).map(function (e) { return { noReg: e.noReg, nil1: NL.sc[e.key][0], nil2: NL.sc[e.key][1] }; });
     if (!recs.length) return;
+    if (recs.length !== f.employees.length) { toast('Masih ada karyawan yang belum dinilai. Lengkapi semua dulu sebelum dikirim.', 'warn', 5000); nlReviewDraw(); return; }
     var b = $('#nlSave'); b.disabled = true; b.classList.add('load');
     gs('spkNilaiSave', SPK.token, NL.asRole, recs).then(function (r) {
       var res = r.results || [], bad = res.filter(function (x) { return x.status === 'error'; }), ok = res.length - bad.length;
