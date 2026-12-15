@@ -3740,6 +3740,55 @@ function kimiaKritikal_() {
       });
     }
   } catch (eK) { /* tanpa pengisian dari Mutasi */ }
+  // 1) Baris ganda (nama sama setelah spasi / tanda baca diabaikan, mis. "DESMOL P-100" dan "DESMOL P 100") digabung jadi satu: yang isinya paling lengkap dipakai, sel kosongnya dilengkapi dari baris lain.
+  let gandaN = 0;
+  try {
+    const sk = function (x) { return String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    const totK = sk(d.headers[0]);
+    const kosongG = function (x) { return /^[\s\-\u2013.,0]*$/.test(String(x == null ? '' : x)); };
+    const isi = function (r) { return r.filter(function (c) { return !kosongG(c); }).length; };
+    const seen = {}, out = [];
+    d.rows.forEach(function (r) {
+      const kk = sk(r[0]);
+      if (!kk || kk === totK || /^TOTAL/.test(kk)) { out.push(r); return; }
+      if (!(kk in seen)) { seen[kk] = out.length; out.push(r); return; }
+      gandaN++;
+      const cur = out[seen[kk]], pakai = isi(r) > isi(cur) ? r : cur, lain = pakai === r ? cur : r;
+      pakai.forEach(function (c, i) { if (kosongG(c) && !kosongG(lain[i])) pakai[i] = lain[i]; });
+      out[seen[kk]] = pakai;
+    });
+    d.rows = out;
+  } catch (eG) { gandaN = 0; }
+  // 2) Kolom BOOKING di sheet Kritikal masih kosong / "-" / 0 padahal item itu punya Booking di tab Booking: isi dari tab Booking (gram -> kg).
+  let bkIsi = 0;
+  try {
+    const sk2 = function (x) { return String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    const fi4 = function (re) { return d.headers.findIndex(function (h) { return re.test(h); }); };
+    let iBk4 = fi4(/^BOOKING KIMIA DI ERP/i); if (iBk4 < 0) iBk4 = fi4(/^BOOKING$/i);
+    const iKg4 = fi4(/^KG$/i), iAfs4 = fi4(/^STOK GKD DIKURANGI BOOKING/i), iSisa4 = fi4(/^SISA STOK/i);
+    const kosong4 = function (x) { return /^[\s\-\u2013.,0]*$/.test(String(x == null ? '' : x)); };
+    const num4 = function (x) { const n = parseFloat(String(x).replace(/[^\d.,\-]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+    const fmt4 = function (n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ','); };
+    const bs4 = SpreadsheetApp.openById(RSP_ID_DB).getSheetByName('Booking');
+    if (iBk4 >= 0 && bs4 && bs4.getLastRow() >= 2) {
+      const gm = {};
+      bs4.getRange(2, 3, bs4.getLastRow() - 1, 2).getValues().forEach(function (r) {
+        const kk = sk2(r[0]); if (!kk || /^TOTAL/.test(kk)) return;
+        const g = typeof r[1] === 'number' ? r[1] : parseFloat(String(r[1]).replace(/\./g, '').replace(',', '.'));
+        if (g > 0) gm[kk] = (gm[kk] || 0) + g;
+      });
+      const totK4 = sk2(d.headers[0]);
+      d.rows.forEach(function (r) {
+        const kk = sk2(r[0]);
+        if (!kk || kk === totK4 || /^TOTAL/.test(kk) || !(gm[kk] > 0) || !kosong4(r[iBk4])) return;
+        const bk = gm[kk] / 1000; r[iBk4] = fmt4(bk); bkIsi++;
+        if (iKg4 >= 0 && !kosong4(r[iKg4])) {   // AFS (KG - Booking) dan Sisa Stok ikut dihitung ulang dengan Booking yang baru
+          const kg = num4(r[iKg4]);
+          if (iAfs4 >= 0) { const lama = num4(r[iAfs4]), baruA = kg - bk; r[iAfs4] = fmt4(baruA); if (iSisa4 >= 0 && !kosong4(r[iSisa4])) r[iSisa4] = fmt4(num4(r[iSisa4]) + (baruA - lama)); }
+        }
+      });
+    }
+  } catch (eBk4) { bkIsi = 0; }
   // Item yang ada di Mutasi (periode terbaru) tetapi belum ada di sheet Kritikal ikut ditampilkan (tanpa menulis ke sheet), supaya jumlah item sama dengan Mutasi.
   let dariMut = [];
   try {
@@ -3749,11 +3798,12 @@ function kimiaKritikal_() {
     let iBk3 = fi3(/^BOOKING KIMIA DI ERP/i); if (iBk3 < 0) iBk3 = fi3(/^BOOKING$/i);
     const fmt3 = function (n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ','); };
     const mut = kimiaMutasi_().rows, per0 = mut.length ? mut[0][0] : '', ada3 = {}, tot3 = nk3(d.headers[0]);
-    d.rows.forEach(function (r) { ada3[nk3(r[0])] = 1; });
+    const sk3 = function (x) { return String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    d.rows.forEach(function (r) { ada3[sk3(r[0])] = 1; });
     mut.forEach(function (r) {
       if (r[0] !== per0) return;
-      const nm = String(r[3] || '').replace(/\s+/g, ' ').trim(), kk = nk3(nm);
-      if (!kk || ada3[kk] || kk === tot3 || /^TOTAL\b/.test(kk)) return;
+      const nm = String(r[3] || '').replace(/\s+/g, ' ').trim(), kk = sk3(nm);
+      if (!kk || ada3[kk] || kk === sk3(d.headers[0]) || /^TOTAL/.test(kk)) return;
       ada3[kk] = 1;
       const row = []; for (let i = 0; i < d.headers.length; i++) row.push('');
       row[0] = nm;
@@ -3764,6 +3814,8 @@ function kimiaKritikal_() {
       d.rows.push(row); dariMut.push(nm);
     });
   } catch (eM3) { dariMut = []; }
+  const ket = [gandaN ? gandaN + ' baris ganda digabung' : '', bkIsi ? bkIsi + ' booking diisi dari tab Booking' : ''].filter(function (x) { return x; }).join(' \u00b7 ');
+  d.info = d.info + (ket ? (d.info ? ' \u00b7 ' : '') + ket : '');
   const info = d.info + (baru.length ? (d.info ? ' \u00b7 ' : '') + baru.length + ' item baru dari Booking' : '') +
     (dariMut.length ? (d.info || baru.length ? ' \u00b7 ' : '') + dariMut.length + ' item dari Mutasi (belum ada di sheet Kritikal): ' + dariMut.join(', ') : '');
   return { success: true, headers: d.headers, rows: d.rows, total: d.rows.length, name: 'Kritikal', info: info };
