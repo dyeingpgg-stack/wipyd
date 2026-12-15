@@ -1355,7 +1355,7 @@
   }
   function fetchKim(k, force) {
     netSpin(1);
-    return gs('getKimia', k, !!force).then(function (r) {
+    return gsR('getKimia', k, !!force).then(function (r) {
       if (!r || r.error) throw new Error((r && r.error) || 'Server tidak mengembalikan data.');
       r.headers = (r.headers || []).map(function (h, i) { return relabel(k, h, i); });
       if (k === 'mutasi') r = mutasiNorm(r);
@@ -1527,7 +1527,7 @@
     KR.depP = Promise.all([planDeps(iso, false), loadKim('booking'), loadKim('resep'), loadKim('conf'), loadKim('open')]).then(function (a) {
       var res = rencanaHitung(a[0].plan, a[0].wip);
       KR.dep = { rem: res.all, cut: res.totIn, lotsIn: res.lotsIn, lotsRem: res.lotsRem, date: a[0].plan.date || iso };
-    }).catch(function (e) { KR.depErr = errMsg(e); }).then(function () {
+    }).catch(function (e) { KR.depErr = errMsg(e); KR.depErrAt = Date.now(); }).then(function () {
       KR.depP = null;
       if (curView === 'kritikal' && KIM.kritikal) kritikalRender($('#qKritikal').value);
       else if (curView === 'booking' && KIM.booking) showTable('booking', 'Booking', $('#qBooking').value);
@@ -1536,6 +1536,7 @@
   }
   function kritikalRender(query) {
     var d = KIM.kritikal, q = nq(String(query || '').trim());
+    if (KR.depErr && !KR.depP && Date.now() - (KR.depErrAt || 0) > 15000) { KR.depErr = ''; PD.v = null; }   // gagal sebelumnya: coba lagi otomatis tiap 15 detik saat tab dibuka
     if (!KR.dep && !KR.depP && !KR.depErr) krDeps();   // rencana + realisasi Plan dimuat di latar belakang
     erpEnsure();
     var dep = KR.dep, erpOk = !!KIM.erp;
@@ -1812,14 +1813,21 @@
      Rencana = lot Plan yang BELUM terinput di WIP; Realisasi = lot Plan yang SUDAH terinput di WIP (input pada atau sesudah tanggal Plan). Hanya bon Confirmed. */
   var RC = null, PLD = '', PD = { iso: '', at: 0, v: null, p: null };
   function isoLocal() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function gsR() {   // gs() dengan ulang otomatis (maks 2x) bila server lambat / koneksi putus
+    var a = arguments, n = 0;
+    var go = function () { return gs.apply(null, a).catch(function (e) {
+      if (n++ < 2 && /terlalu lama|Tidak bisa menghubungi|tidak membalas/i.test(errMsg(e))) return new Promise(function (ok) { setTimeout(ok, 1500 * n); }).then(go);
+      throw e; }); };
+    return go();
+  }
   function planDeps(iso, force) {   // Plan tanggal iso + daftar lotnya yang sudah terinput di WIP; dipakai bersama Rencana, Realisasi, Kritikal, Booking (cache 60 detik)
     if (!force && PD.v && PD.iso === iso && Date.now() - PD.at < 60000) return Promise.resolve(PD.v);
     if (!force && PD.p && PD.iso === iso) return PD.p;
     PD.iso = iso;
-    var p = gs('getPlanHari', iso === 'latest' ? isoLocal() : iso, iso === 'latest' ? 'latest' : true, !!force).then(function (plan) {
+    var p = gsR('getPlanHari', iso === 'latest' ? isoLocal() : iso, iso === 'latest' ? 'latest' : true, !!force).then(function (plan) {
       if (!plan || plan.error) throw new Error((plan && plan.error) || 'Plan tidak bisa dibaca.');
       var ks = []; (plan.rows || []).forEach(function (r) { if (r[0]) ks.push(r[0]); });
-      return (ks.length ? gs('getWipKikc', ks, plan.date || iso) : Promise.resolve({ list: [] })).then(function (w) {
+      return (ks.length ? gsR('getWipKikc', ks, plan.date || iso) : Promise.resolve({ list: [] })).then(function (w) {
         if (w && w.error) throw new Error(w.error);
         var wip = {}; ((w && w.list) || []).forEach(function (x) { wip[kc(x)] = 1; });
         return { plan: plan, wip: wip };

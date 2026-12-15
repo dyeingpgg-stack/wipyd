@@ -1597,7 +1597,15 @@ function planCarryOpen_(iso) { return !!planCarryDate_(iso); }
 // fb (opsional, true): bila tanggal itu belum punya Plan, kembalikan Plan terakhir sebelum tanggal itu (date = tanggal Plan yang ditampilkan,
 // requested = tanggal yang diminta, fallback = true). Plan baru muncul setelah Create > Get Plan > Save dibuat untuk tanggal tersebut.
 // sisaFrom: { KIKC: yyyy-mm-dd } tanggal Plan asal tiap lot berlabel "Sisa Order" (Plan paling awal tempat lot itu belum celup).
+// Pembungkus cache 90 detik: Rencana / Realisasi / Kritikal / Booking memanggil ini bersamaan dan pembacaannya berat (banyak sheet); "force" melewati cache.
 function getPlanHari(iso, fb, force) {
+  const ck = 'ph2_' + str_(iso).trim() + '_' + str_(fb);
+  if (!force) { try { const c = CacheService.getScriptCache().get(ck); if (c) return JSON.parse(c); } catch (e) { /* tanpa cache */ } }
+  const out = getPlanHariRaw_(iso, fb, force);
+  if (out && !out.error) { try { const s = JSON.stringify(out); if (s.length < 90000) CacheService.getScriptCache().put(ck, s, 90); } catch (e) { /* abaikan */ } }
+  return out;
+}
+function getPlanHariRaw_(iso, fb, force) {
   try {
     iso = str_(iso).trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) throw new Error('Tanggal tidak valid.');
@@ -3732,7 +3740,32 @@ function kimiaKritikal_() {
       });
     }
   } catch (eK) { /* tanpa pengisian dari Mutasi */ }
-  const info = d.info + (baru.length ? (d.info ? ' \u00b7 ' : '') + baru.length + ' item baru dari Booking' : '');
+  // Item yang ada di Mutasi (periode terbaru) tetapi belum ada di sheet Kritikal ikut ditampilkan (tanpa menulis ke sheet), supaya jumlah item sama dengan Mutasi.
+  let dariMut = [];
+  try {
+    const nk3 = function (x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().toUpperCase(); };
+    const fi3 = function (re) { return d.headers.findIndex(function (h) { return re.test(h); }); };
+    const iKg3 = fi3(/^KG$/i), iAfs3 = fi3(/^STOK GKD DIKURANGI BOOKING/i);
+    let iBk3 = fi3(/^BOOKING KIMIA DI ERP/i); if (iBk3 < 0) iBk3 = fi3(/^BOOKING$/i);
+    const fmt3 = function (n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ','); };
+    const mut = kimiaMutasi_().rows, per0 = mut.length ? mut[0][0] : '', ada3 = {}, tot3 = nk3(d.headers[0]);
+    d.rows.forEach(function (r) { ada3[nk3(r[0])] = 1; });
+    mut.forEach(function (r) {
+      if (r[0] !== per0) return;
+      const nm = String(r[3] || '').replace(/\s+/g, ' ').trim(), kk = nk3(nm);
+      if (!kk || ada3[kk] || kk === tot3 || /^TOTAL\b/.test(kk)) return;
+      ada3[kk] = 1;
+      const row = []; for (let i = 0; i < d.headers.length; i++) row.push('');
+      row[0] = nm;
+      const kg = mutasiNum_(r[10]) / 1000;
+      if (iKg3 >= 0) row[iKg3] = fmt3(kg);
+      if (iBk3 >= 0) row[iBk3] = fmt3(0);
+      if (iAfs3 >= 0) row[iAfs3] = fmt3(kg);
+      d.rows.push(row); dariMut.push(nm);
+    });
+  } catch (eM3) { dariMut = []; }
+  const info = d.info + (baru.length ? (d.info ? ' \u00b7 ' : '') + baru.length + ' item baru dari Booking' : '') +
+    (dariMut.length ? (d.info || baru.length ? ' \u00b7 ' : '') + dariMut.length + ' item dari Mutasi (belum ada di sheet Kritikal): ' + dariMut.join(', ') : '');
   return { success: true, headers: d.headers, rows: d.rows, total: d.rows.length, name: 'Kritikal', info: info };
 }
 
