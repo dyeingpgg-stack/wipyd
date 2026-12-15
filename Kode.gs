@@ -181,6 +181,7 @@ const API_FUNCS = {
   spkNilaiKaryawan: function (a) { return spkNilaiKaryawan(a[0]); },
   spkTabel: function (a) { return spkTabel(a[0], a[1]); },
   spkNilaiForm: function (a) { return spkNilaiForm(a[0], a[1]); },
+  spkNilaiStatus: function (a) { return spkNilaiStatus(a[0]); },
   spkNilaiSave: function (a) { return spkNilaiSave(a[0], a[1], a[2]); },
   spkEmpAdd: function (a) { return spkEmpAdd(a[0], a[1]); },
   spkEmpUpd: function (a) { return spkEmpUpd(a[0], a[1], a[2], a[3]); },
@@ -4355,6 +4356,20 @@ function spkNilaiForm(token, asRole) {
     saved: spkNilaiRead_(t.sheet, per.readable), prev: spkNilaiRead_(t.sheet, prev.readable) };
 }
 // records: [{noReg, nil1, nil2}] - aman dikirim ulang (upsert per NO.REG + PERIODE)
+// Status input nilai semua grup pada periode berjalan (khusus admin) untuk pesan pengingat WhatsApp
+function spkNilaiStatus(token) {
+  const ses = spkCek_(token);
+  if (!ses.admin) throw new Error('Hanya admin yang bisa melihat status semua grup.');
+  const per = spkPeriode_(0), groups = [];
+  Object.keys(SPK_ROLE_SHEET).forEach(function (key) {
+    const sheet = SPK_ROLE_SHEET[key], emp = spkNilaiEmp_(key);
+    if (!emp.length) return;
+    const saved = spkNilaiRead_(sheet, per.readable);
+    const pend = emp.filter(function (e) { const s = saved[spkReg_(e.noReg)]; return !(s && s.n1 && s.n2); });
+    groups.push({ grup: sheet, total: emp.length, done: emp.length - pend.length, pending: pend.length, lengkap: pend.length === 0 });
+  });
+  return { period: per.readable, day: per.day, isOpen: per.isOpen, dari: SPK_BUKA_DARI, sampai: SPK_BUKA_SAMPAI, groups: groups };
+}
 function spkNilaiSave(token, asRole, records) {
   const ses = spkCek_(token), t = spkNilaiTarget_(ses, asRole), per = spkPeriode_(0);
   if (!per.isOpen && !ses.admin) throw new Error('Input ditutup. Dibuka tanggal ' + SPK_BUKA_DARI + '-' + SPK_BUKA_SAMPAI + ' tiap bulan.');

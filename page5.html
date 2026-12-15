@@ -889,6 +889,13 @@
   .nl-h{margin:0;font:700 20px var(--display);color:var(--text)}
   .nl-sum{font-size:13px;color:var(--dim)}.nl-sum b{color:var(--text)}
   .nl-act{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.nl-act .btn{flex:1 1 160px}
+  #nlRB select.ed{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-align:center;text-align-last:center;background:#2a3358;padding:2px 4px;min-width:34px}
+  #nlRB select.ed:focus{outline:2px solid #5de0ff}#nlRB select.ed option{color:#000;background:#fff}
+  .nl-rem{display:flex;flex-direction:column;gap:10px}.nl-rem>.btn{align-self:flex-start}
+  .nl-rembox{border:1px solid rgba(var(--c-rgb),.3);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;background:rgba(var(--c-rgb),.06)}
+  .nl-remst{font-size:13px;line-height:1.7}.nl-remst .ok{color:#7ef0b5}.nl-remst .no{color:#ff8da1}
+  #nlRemDl{border-radius:10px;border:1px solid rgba(var(--c-rgb),.3);background:rgba(0,0,0,.25);color:var(--text);font:14px var(--display);padding:8px 10px;color-scheme:dark}
+  #nlRemTx{width:100%;box-sizing:border-box;border-radius:10px;border:1px solid rgba(var(--c-rgb),.3);background:rgba(0,0,0,.25);color:var(--text);font:13px/1.5 var(--display);padding:10px;resize:vertical}
   #nlRB tr.miss td{color:#ff8da1}#nlRB td.nm{cursor:pointer}
   #nlRB .pill{display:inline-block;min-width:26px;text-align:center;border-radius:8px;padding:2px 6px;font:700 13px var(--display);color:#fff}
   .p1{background:#ef4565}.p2{background:#f59e42}.p3{background:#d4a60a}.p4{background:#14b8a6}.p5{background:#3b5bdb}
@@ -1028,6 +1035,15 @@
           <div><div class="nl-lbl">Periode</div><b id="nlPer"></b></div>
           <label class="nl-as" id="nlAsW" hidden><span class="nl-lbl">Menilai sebagai</span><select id="nlAs" autocomplete="off"></select></label>
           <div class="nl-grp"><div class="nl-lbl">Grup</div><b id="nlGrp"></b></div>
+        </div>
+        <div class="nl-rem" id="nlRemW" hidden>
+          <button type="button" class="btn" id="nlRemBtn">Pengingat WhatsApp</button>
+          <div class="nl-rembox" id="nlRem" hidden>
+            <div class="nl-remst" id="nlRemSt"></div>
+            <label class="nl-as"><span class="nl-lbl">Batas pengisian</span><input type="date" id="nlRemDl"></label>
+            <textarea id="nlRemTx" rows="9" aria-label="Isi pesan pengingat"></textarea>
+            <div class="nl-act"><button type="button" class="btn" id="nlRemWa">Kirim via WhatsApp</button><button type="button" class="btn" id="nlRemCp">Salin pesan</button></div>
+          </div>
         </div>
         <div class="spk-empty" id="nlSt">Memuat daftar karyawan...</div>
         <div class="nl-closed" id="nlClosed" hidden></div>
@@ -1275,7 +1291,7 @@
   function nlGo(i) { NL.i = Math.max(0, Math.min(nlTotal() - 1, i)); nlJumpFill(); nlDraw(); }
   function nlRender() {
     var f = NL.form; $('#nlTop').hidden = false; $('#nlPer').textContent = f.period.readable; $('#nlGrp').textContent = f.group;
-    $('#nlAsW').hidden = !f.admin;
+    $('#nlAsW').hidden = !f.admin; $('#nlRemW').hidden = !f.admin;
     if (f.admin) { $('#nlAs').innerHTML = f.roles.map(function (r) { return '<option value="' + esc(r) + '"' + (r === f.role ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join(''); }
     var cl = $('#nlClosed'); cl.hidden = f.canEdit; if (!f.canEdit) cl.textContent = 'Input ditutup. Penilaian dibuka tanggal 15-25 setiap bulan (hari ini tanggal ' + f.period.day + '). Anda masih bisa melihat nilai yang sudah masuk.';
     $('#nlRev').hidden = true;
@@ -1342,12 +1358,48 @@
     NL.sc = {}; Object.keys(NL.form.saved || {}).forEach(function (k) { var v = NL.form.saved[k]; if (v.n1 && v.n2) NL.sc[k] = [v.n1, v.n2]; });
     nlGo(0); toast('Draf direset.', 'ok', 2000);
   });
+  /* Pengingat WhatsApp (admin): daftar grup yang nilainya belum lengkap + pesan siap kirim */
+  function remBuild(r) {
+    REM.r = r; var gr = r.groups.filter(function (g) { return !g.lengkap; });
+    $('#nlRemSt').innerHTML = r.groups.map(function (g) { return '<div><span class="' + (g.lengkap ? 'ok' : 'no') + '">' + (g.lengkap ? '✓' : '✗') + '</span> Grup <b>' + esc(g.grup) + '</b>: ' + g.done + ' dari ' + g.total + ' karyawan sudah dinilai</div>'; }).join('');
+    var tx;
+    if (!gr.length) tx = 'Semua grup sudah selesai input penilaian periode ' + r.period + '. Tidak ada yang perlu diingatkan.';
+    else {
+      var dl = $('#nlRemDl').value, HR = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], BL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], dd = dl ? new Date(dl + 'T00:00:00') : null;
+      var tgl = dd && !isNaN(dd) ? HR[dd.getDay()] + ', ' + dd.getDate() + ' ' + BL[dd.getMonth()] + ' ' + dd.getFullYear() : '';
+      tx = '⏰REMINDER INPUT NILAI\n\nMenginfokan bahwa Penilaian untuk ' + gr.map(function (g) { return 'Grup ' + g.grup; }).join('/') + ' belum diinput ke dalam sistem.\n\n' +
+        'Mohon diisi sebelum ' + (tgl || '(isi tanggal batas)') + '. Terima kasih atas perhatian dan kerjasamanya. 🙏\n\nLink SPK DyePocket:\n' + REM_LINK;
+    }
+    $('#nlRemTx').value = tx; $('#nlRemWa').disabled = !gr.length;
+  }
+  var REM = { r: null }, REM_LINK = 'https://dyeingpgg-stack.github.io/wipyd/page5.html?mode=viewer&tabs=spk_nilai,spk_hrms&pages=5';
+  (function () {   // batas default: hari Senin berikutnya (bisa diubah)
+    var d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+    $('#nlRemDl').value = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  })();
+  $('#nlRemDl').addEventListener('change', function () { if (REM.r) remBuild(REM.r); });
+  $('#nlRemBtn').addEventListener('click', function () {
+    var box = $('#nlRem'); if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false; $('#nlRemSt').textContent = 'Memuat status grup...'; $('#nlRemTx').value = '';
+    gs('spkNilaiStatus', SPK.token).then(remBuild).catch(function (e) { if (!spkExpired(e)) $('#nlRemSt').textContent = 'Gagal memuat: ' + errMsg(e); });
+  });
+  $('#nlRemWa').addEventListener('click', function () { var t = $('#nlRemTx').value.trim(); if (t) window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); });
+  $('#nlRemCp').addEventListener('click', function () {
+    var t = $('#nlRemTx').value, ta = $('#nlRemTx');
+    var ok = function () { toast('Pesan disalin.', 'ok', 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { ta.select(); document.execCommand('copy'); ok(); });
+    else { ta.select(); document.execCommand('copy'); ok(); }
+  });
   function nlReviewDraw() {
     var f = NL.form, d = nlDone(), n = nlTotal();
     $('#nlSum').innerHTML = '<b>' + d + '</b> dari <b>' + n + '</b> karyawan sudah dinilai lengkap' + (n - d ? ' · <span style="color:#ff8da1">' + (n - d) + ' belum lengkap: draf belum bisa dikirim ke spreadsheet sebelum semua karyawan dinilai</span>' : ' · <span style="color:#7ef0b5">semua lengkap. Periksa, koreksi bila perlu (klik nama), lalu kirim.</span>') + '.';
     $('#nlRB').innerHTML = f.employees.map(function (e, i) {
-      var s = NL.sc[e.key] || [0, 0], ok = s[0] && s[1], pl = function (v) { return v ? '<span class="pill p' + v + '">' + v + '</span>' : '-'; };
-      return '<tr' + (ok ? '' : ' class="miss"') + '><td>' + (i + 1) + '</td><td class="nm" data-g="' + i + '">' + esc(e.nama) + '</td><td>' + pl(s[0]) + '</td><td>' + pl(s[1]) + '</td><td>' + (ok ? s[0] + s[1] : '-') + '</td><td>' + (ok ? '' : 'Belum lengkap') + '</td></tr>';
+      var s = NL.sc[e.key] || [0, 0], ok = s[0] && s[1], pl = function (v, q) {
+        if (!f.canEdit) return v ? '<span class="pill p' + v + '">' + v + '</span>' : '-';
+        var o = '<option value="0"' + (v ? '' : ' selected') + '>-</option>'; for (var j = 1; j <= 5; j++) o += '<option value="' + j + '"' + (v === j ? ' selected' : '') + '>' + j + '</option>';
+        return '<select class="pill ed' + (v ? ' p' + v : '') + '" data-e="' + e.key + '" data-q="' + q + '" aria-label="Nilai ' + q + ' ' + esc(e.nama) + '">' + o + '</select>';
+      };
+      return '<tr' + (ok ? '' : ' class="miss"') + '><td>' + (i + 1) + '</td><td class="nm" data-g="' + i + '">' + esc(e.nama) + '</td><td>' + pl(s[0], 1) + '</td><td>' + pl(s[1], 2) + '</td><td>' + (ok ? s[0] + s[1] : '-') + '</td><td>' + (ok ? '' : 'Belum lengkap') + '</td></tr>';
     }).join('');
     $('#nlSave').disabled = !f.canEdit || d !== n;
     $('#nlSave').textContent = d === n ? 'Simpan ke spreadsheet' : 'Lengkapi ' + (n - d) + ' karyawan lagi';
@@ -1355,6 +1407,13 @@
   }
   $('#nlReview').addEventListener('click', function () { nlReviewDraw(); $('#nlForm').hidden = true; $('#nlRev').hidden = false; });
   $('#nlBack').addEventListener('click', function () { $('#nlRev').hidden = true; $('#nlForm').hidden = false; var o = nlDone() === nlTotal() ? -1 : nlFirstOpen(NL.i - 1 < 0 ? nlTotal() - 1 : NL.i - 1); if (o >= 0) nlGo(o); });
+  /* Edit langsung di draf koreksi: ubah nilai lewat pilihan di tiap sel, ringkasan & tombol kirim ikut diperbarui */
+  $('#nlRB').addEventListener('change', function (e) {
+    var t = e.target; if (!t.classList || !t.classList.contains('ed') || !NL.form.canEdit) return;
+    var k = t.getAttribute('data-e'), q = +t.getAttribute('data-q'), s = NL.sc[k] || [0, 0];
+    s[q - 1] = +t.value; NL.sc[k] = s; if (!s[0] && !s[1]) delete NL.sc[k];
+    nlDraftSave(); nlJumpFill(); nlReviewDraw();
+  });
   $('#nlRB').addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('[data-g]') : null; if (t) { $('#nlRev').hidden = true; $('#nlForm').hidden = false; nlGo(+t.getAttribute('data-g')); } });
   $('#nlSave').addEventListener('click', function () {
     var f = NL.form, recs = f.employees.filter(function (e) { var s = NL.sc[e.key]; return s && s[0] && s[1]; }).map(function (e) { return { noReg: e.noReg, nil1: NL.sc[e.key][0], nil2: NL.sc[e.key][1] }; });
