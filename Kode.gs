@@ -4266,7 +4266,11 @@ function spkEmpRows_(ses, E, hanyaAktif) {
     const row = E.v[r].slice(0, E.n);
     if (!row.some(function (c) { return str_(c).trim(); })) continue;
     const non = E.iN >= 0 && spkTruthy_(row[E.iN]);
-    if (!ses.admin && (non || spkKey_(row[E.iR]) !== ses.key)) continue;
+    if (!ses.admin && non) continue;
+    if (!ses.admin && spkKey_(row[E.iR]) !== ses.key) {   // Kss MTC juga melihat operator MTC yang tercatat di grup/shift (Role Kss A/B/C, jabatan OPT. MTC ...)
+      const iJb = E.hn.findIndex(function (x) { return /^jab/.test(x); });
+      if (!(ses.key === 'mtc' && iJb >= 0 && /^kss[abc]$/.test(spkKey_(row[E.iR])) && /\bmtc\b/i.test(str_(row[iJb])))) continue;
+    }
     if (hanyaAktif && non) continue;
     out.push({ r: r + 1, row: row });
   }
@@ -4409,14 +4413,17 @@ function spkNilaiEmp_(roleKey) {
   for (let r = 1; r < E.v.length; r++) {
     const row = E.v[r];
     if (!row.slice(0, E.n).some(function (c) { return str_(c).trim(); })) continue;
-    const rk = spkKey_(row[E.iR]), gk = E.iG >= 0 ? spkGrupKss_(row[E.iG]) : '';
+    const rk = spkKey_(row[E.iR]), jab = iJab >= 0 ? str_(row[iJab]) : '';
+    const rl = /^kss[abc]$/.test(rk) ? rk.slice(3).toUpperCase() : '';
+    const shiftMtc = !!rl && /\bmtc\b/i.test(jab);   // operator MTC yang tercatat di grup/shift (Role Kss A/B/C, jabatan OPT. MTC ...): ikut Kss MTC (nilai utama) dan Kss grupnya (rekomendasi)
+    const gk = rk === 'mtc' ? (E.iG >= 0 ? spkGrupKss_(row[E.iG]) : '') : (shiftMtc ? rl : '');
     const asMtc = !!letter && rk === 'mtc' && gk === letter;
-    if (rk !== roleKey && !asMtc) continue;
+    if (rk !== roleKey && !asMtc && !(roleKey === 'mtc' && shiftMtc)) continue;
     if (E.iN >= 0 && spkTruthy_(row[E.iN])) continue;   // Non Aktif tidak bisa dinilai
     const reg = iNama >= 0 && E.iReg >= 0 ? str_(row[E.iReg]).trim() : '';
     if (!reg || iNama < 0 || !str_(row[iNama]).trim()) continue;
     out.push({ id: E.iId >= 0 ? str_(row[E.iId]).trim() : '', noReg: reg, nama: str_(row[iNama]).trim(), jab: iJab >= 0 ? str_(row[iJab]).trim() : '',
-      mtc: asMtc, gk: rk === 'mtc' ? gk : '', urut: E.iId >= 0 ? (parseInt(str_(row[E.iId]).replace(/\D/g, ''), 10) || 999999) : r });
+      mtc: asMtc || shiftMtc, gk: gk, urut: E.iId >= 0 ? (parseInt(str_(row[E.iId]).replace(/\D/g, ''), 10) || 999999) : r });
   }
   out.sort(function (a, b) { return (a.mtc - b.mtc) || (a.urut - b.urut); });   // karyawan grup dulu, operator MTC di bawahnya
   return out;
