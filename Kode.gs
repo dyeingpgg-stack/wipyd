@@ -4256,7 +4256,7 @@ function spkEmpSheet_() {
   const hn = v[0].slice(0, n).map(spkNorm_);
   return { sh: sh, v: v, n: n, hn: hn, headers: v[0].slice(0, n).map(function (x) { return str_(x).trim(); }),
     iA: hn.findIndex(function (x) { return x === 'aktif'; }), iN: hn.findIndex(function (x) { return x === 'non aktif' || x === 'nonaktif'; }),
-    iR: hn.findIndex(function (x) { return /^(role|roles)$/.test(x); }), iNo: hn.indexOf('no'), iId: hn.indexOf('id unik'), iReg: hn.indexOf('no.reg') };
+    iR: hn.findIndex(function (x) { return /^(role|roles)$/.test(x); }), iG: hn.findIndex(function (x) { return /^(grup kss|kss grup|role 2|role2|role kss|grup rekomendasi)$/.test(x); }), iNo: hn.indexOf('no'), iId: hn.indexOf('id unik'), iReg: hn.indexOf('no.reg') };
 }
 // Daftar karyawan menurut role akun. Non-admin: hanya role sendiri dan TANPA karyawan Non Aktif. Admin: semua (dengan tanda Non Aktif).
 function spkEmpRows_(ses, E, hanyaAktif) {
@@ -4398,32 +4398,54 @@ function spkNilaiCols_(headerRow) {   // posisi kolom menurut judul (cadangan: u
   return c;
 }
 // Karyawan Aktif untuk satu role (dari sheet Employe), urut menurut NO / ID UNIK
+// Operator MTC yang ikut Kss grup: kolom "GRUP KSS" di sheet Employe berisi A / B / C (atau "Kss A"). Satu orang tetap satu baris (Role MTC), jadi jumlah karyawan tidak dobel.
+function spkGrupKss_(v) { const m = spkKey_(v).replace(/^kss/, ''); return /^[abc]$/.test(m) ? m.toUpperCase() : ''; }
 function spkNilaiEmp_(roleKey) {
   const E = spkEmpSheet_(), out = [];
   if (!E.n) return out;
   if (E.iR < 0) throw new Error('Kolom Role tidak ditemukan di sheet Employe.');
   const iNama = E.hn.indexOf('nama'), iJab = E.hn.findIndex(function (x) { return /^jab/.test(x); });
+  const letter = /^kss[abc]$/.test(roleKey) ? roleKey.slice(3).toUpperCase() : '';   // Kss grup: ikut menilai operator MTC yang tergabung di grupnya
   for (let r = 1; r < E.v.length; r++) {
     const row = E.v[r];
     if (!row.slice(0, E.n).some(function (c) { return str_(c).trim(); })) continue;
-    if (spkKey_(row[E.iR]) !== roleKey) continue;
+    const rk = spkKey_(row[E.iR]), gk = E.iG >= 0 ? spkGrupKss_(row[E.iG]) : '';
+    const asMtc = !!letter && rk === 'mtc' && gk === letter;
+    if (rk !== roleKey && !asMtc) continue;
     if (E.iN >= 0 && spkTruthy_(row[E.iN])) continue;   // Non Aktif tidak bisa dinilai
     const reg = iNama >= 0 && E.iReg >= 0 ? str_(row[E.iReg]).trim() : '';
     if (!reg || iNama < 0 || !str_(row[iNama]).trim()) continue;
     out.push({ id: E.iId >= 0 ? str_(row[E.iId]).trim() : '', noReg: reg, nama: str_(row[iNama]).trim(), jab: iJab >= 0 ? str_(row[iJab]).trim() : '',
-      urut: E.iId >= 0 ? (parseInt(str_(row[E.iId]).replace(/\D/g, ''), 10) || 999999) : r });
+      mtc: asMtc, gk: rk === 'mtc' ? gk : '', urut: E.iId >= 0 ? (parseInt(str_(row[E.iId]).replace(/\D/g, ''), 10) || 999999) : r });
   }
-  out.sort(function (a, b) { return a.urut - b.urut; });
+  out.sort(function (a, b) { return (a.mtc - b.mtc) || (a.urut - b.urut); });   // karyawan grup dulu, operator MTC di bawahnya
   return out;
 }
-function spkNilaiRead_(sheetName, per) {
+// Nilai satu periode per NO.REG: n1 kualitas, n2 kuantitas, n3 kehadiran, n4 kedisiplinan, skor. withAvg: + avg = rerata SKOR tahun berjalan (Januari s.d. periode itu).
+function spkNilaiRead_(sheetName, per, withAvg) {
   const sh = spkNilaiSheet_(sheetName), out = {};
   if (sh.getLastRow() < 2) return out;
-  const v = sh.getDataRange().getDisplayValues(), c = spkNilaiCols_(v[0]);
+  const v = sh.getDataRange().getDisplayValues(), c = spkNilaiCols_(v[0]), h = v[0].map(spkNorm_);
+  const i3 = h.indexOf('kehadiran'), i4 = h.indexOf('kedisiplinan'), iS = h.indexOf('skor');
+  const n = function (x) { const m = parseFloat(String(x == null ? '' : x).replace(',', '.')); return isNaN(m) ? 0 : m; };
+  const pm = String(per).match(/^(\S+)\s+(\d{4})$/), pMon = pm ? SPK_BULAN.indexOf(pm[1]) : -1, pYr = pm ? pm[2] : '';
+  const sum = {}, cnt = {};
   for (let r = 1; r < v.length; r++) {
-    if (str_(v[r][c['PERIODE']]).trim() !== per) continue;
-    out[spkReg_(v[r][c['NO.REG']])] = { n1: Number(v[r][c['KUALITAS']]), n2: Number(v[r][c['KUANTITAS']]) };
+    const p = str_(v[r][c['PERIODE']]).trim(), reg = spkReg_(v[r][c['NO.REG']]);
+    if (p === per) {
+      const o = { n1: Number(v[r][c['KUALITAS']]), n2: Number(v[r][c['KUANTITAS']]), n3: i3 >= 0 ? n(v[r][i3]) : 0, n4: i4 >= 0 ? n(v[r][i4]) : 0 };
+      o.skor = iS >= 0 && n(v[r][iS]) ? n(v[r][iS]) : o.n1 + o.n2 + o.n3 + o.n4;
+      out[reg] = o;
+    }
+    if (withAvg && pm) {
+      const m = p.match(/^(\S+)\s+(\d{4})$/);
+      if (m && m[2] === pYr && SPK_BULAN.indexOf(m[1]) >= 0 && SPK_BULAN.indexOf(m[1]) <= pMon) {
+        const s = iS >= 0 && n(v[r][iS]) ? n(v[r][iS]) : n(v[r][c['KUALITAS']]) + n(v[r][c['KUANTITAS']]) + (i3 >= 0 ? n(v[r][i3]) : 0) + (i4 >= 0 ? n(v[r][i4]) : 0);
+        if (s > 0) { sum[reg] = (sum[reg] || 0) + s; cnt[reg] = (cnt[reg] || 0) + 1; }
+      }
+    }
   }
+  if (withAvg) Object.keys(out).forEach(function (reg) { if (cnt[reg]) out[reg].avg = Math.round(sum[reg] / cnt[reg] * 10) / 10; });
   return out;
 }
 function spkNilaiTarget_(ses, asRole) {   // role yang dinilai: admin boleh memilih, lainnya selalu role sendiri
@@ -4435,12 +4457,29 @@ function spkNilaiForm(token, asRole) {
   const ses = spkCek_(token), t = spkNilaiTarget_(ses, asRole), per = spkPeriode_(0), prev = spkPeriode_(-1);
   const emp = spkNilaiEmp_(t.key);
   const roles = ses.admin ? spkUsers().filter(function (u) { return SPK_ROLE_SHEET[spkKey_(u)]; }) : [];
-  return { group: t.sheet, role: ses.admin ? (asRole || 'Kss A') : ses.role, admin: !!ses.admin, roles: roles,
+  const out = { group: t.sheet, role: ses.admin ? (asRole || 'Kss A') : ses.role, admin: !!ses.admin, roles: roles,
     period: per, prevPeriod: prev.readable, canEdit: per.isOpen || !!ses.admin,
-    employees: emp.map(function (e) { return { id: e.id, noReg: e.noReg, nama: e.nama, jab: e.jab, key: spkReg_(e.noReg) }; }),
-    saved: spkNilaiRead_(t.sheet, per.readable), prev: spkNilaiRead_(t.sheet, prev.readable) };
+    employees: emp.map(function (e) { return { id: e.id, noReg: e.noReg, nama: e.nama, jab: e.jab, key: spkReg_(e.noReg), mtc: !!e.mtc, gk: e.gk || '' }; }),
+    saved: spkNilaiRead_(t.sheet, per.readable), prev: spkNilaiRead_(t.sheet, prev.readable, true) };
+  // Operator MTC di form Kss grup: tampilkan nilai UTAMA dari Kss MTC (sheet MTC). Di form Kss MTC: tampilkan nilai REKOMENDASI dari Kss grupnya (sheet A/B/C).
+  try {
+    if (/^kss[abc]$/.test(t.key) && emp.some(function (e) { return e.mtc; })) {
+      const m = spkNilaiRead_('MTC', per.readable), u = {};
+      emp.forEach(function (e) { if (e.mtc) { const x = m[spkReg_(e.noReg)]; if (x) u[spkReg_(e.noReg)] = { src: 'Kss MTC', n1: x.n1, n2: x.n2, n3: x.n3, n4: x.n4, skor: x.skor }; } });
+      out.utama = u;
+    } else if (t.key === 'mtc') {
+      const rk = {}, cache = {};
+      emp.forEach(function (e) {
+        if (!e.gk) return;
+        if (!cache[e.gk]) cache[e.gk] = spkNilaiRead_(e.gk, per.readable);
+        const x = cache[e.gk][spkReg_(e.noReg)];
+        if (x) rk[spkReg_(e.noReg)] = { src: 'Kss ' + e.gk, n1: x.n1, n2: x.n2, n3: x.n3, n4: x.n4, skor: x.skor };
+      });
+      out.rek = rk;
+    }
+  } catch (e) { /* tanpa nilai pembanding */ }
+  return out;
 }
-// records: [{noReg, nil1, nil2}] - aman dikirim ulang (upsert per NO.REG + PERIODE)
 // Status input nilai semua grup pada periode berjalan (khusus admin) untuk pesan pengingat WhatsApp
 function spkNilaiStatus(token) {
   const ses = spkCek_(token);
@@ -4504,6 +4543,10 @@ function spkTabel(token, sheetName) {
     if (iReg >= 0) {
       const ok = {}; spkNilaiEmp_(ses.key).forEach(function (e) { ok[spkReg_(e.noReg)] = 1; });
       rows = rows.filter(function (r) { return ok[spkReg_(r[iReg])]; });
+      const iGr = hn.findIndex(function (x) { return /^(grup|group)$/.test(x); }), shn = (SPK_ROLE_SHEET[ses.key] || '').toLowerCase();
+      if (iGr >= 0 && shn && sheetName === 'Penilaian') {   // operator MTC punya 2 penilaian (MTC dan grupnya): tiap role hanya melihat baris dari sheet-nya sendiri, tidak dobel
+        rows = rows.filter(function (r) { const g = spkKey_(r[iGr]).replace(/^kss/, ''); return !g || g === shn; });
+      }
     } else if (iRole >= 0) {
       const sh = SPK_ROLE_SHEET[ses.key] || '';
       rows = rows.filter(function (r) { const c = spkKey_(r[iRole]); return c === ses.key || (sh && c === sh.toLowerCase()); });

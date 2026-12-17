@@ -1061,7 +1061,7 @@
         <div id="nlRev" hidden>
           <h2 class="nl-h">Tinjau nilai</h2>
           <div class="nl-sum" id="nlSum"></div>
-          <div class="table-wrap" style="max-height:52vh"><table><thead><tr><th>#</th><th>Nama</th><th>Kualitas</th><th>Kuantitas</th><th>Skor</th><th></th></tr></thead><tbody id="nlRB"></tbody></table></div>
+          <div class="table-wrap" style="max-height:52vh"><table><thead><tr><th>#</th><th>Nama</th><th>Kualitas</th><th>Kuantitas</th><th>Skor</th><th id="nlRvCmp">Pembanding</th><th></th></tr></thead><tbody id="nlRB"></tbody></table></div>
           <div class="nl-act"><button type="button" class="btn ghost" id="nlBack">Kembali menilai</button><button type="button" class="btn" id="nlSave">Simpan ke spreadsheet</button></div>
         </div>
       </div>
@@ -1267,17 +1267,29 @@
   }
   function nlTotal() { return NL.form.employees.length; }
   function nlDone() { return NL.form.employees.filter(function (e) { var s = NL.sc[e.key]; return s && s[0] && s[1]; }).length; }
+  /* Nilai pembanding operator MTC: di form Kss grup = nilai UTAMA dari Kss MTC; di form Kss MTC = nilai REKOMENDASI dari Kss grupnya */
+  function nlCmpData(f, e) { var c = f.utama ? f.utama[e.key] : f.rek ? f.rek[e.key] : null; return c ? { c: c, utama: !!f.utama } : null; }
+  function nlCmp(f, e) {
+    if (!f.utama && !f.rek) return '';
+    if (f.utama && !e.mtc) return '';
+    if (f.rek && !e.gk) return '';
+    var d = nlCmpData(f, e), lab = f.utama ? 'Nilai utama (Kss MTC)' : 'Nilai rekomendasi (Kss ' + esc(e.gk) + ')';
+    if (!d) return '<div class="sec"><div class="sh g"><span>' + lab + ':</span></div><div class="nn">Belum dinilai bulan ini.</div></div>';
+    var c = d.c;
+    return '<div class="sec"><div class="sh g"><span>' + lab + ' · ' + esc(f.period.readable) + ':</span><span class="bdg">' + (d.utama ? 'Utama' : 'Rekomendasi') + '</span></div><div class="pv"><span>Nilai 1: <b>' + c.n1 + '</b></span><span>Nilai 2: <b>' + c.n2 + '</b></span>' +
+      (c.n3 ? '<span>Nilai 3: <b>' + c.n3 + '</b></span>' : '') + (c.n4 ? '<span>Nilai 4: <b>' + c.n4 + '</b></span>' : '') + '<span class="r">Skor: <b>' + c.skor + '</b></span></div></div>';
+  }
   function nlDraw() {
     var f = NL.form, e = f.employees[NL.i], s = NL.sc[e.key] || [0, 0], pv = f.prev[e.key], edit = f.canEdit;
     var has = pv && pv.n1 && pv.n2;
     var pr = '<div class="sec"><div class="sh g"><span>Periode bulan kemarin (' + esc(f.prevPeriod) + '):</span>' + (has ? '<span class="bdg">Tersedia otomatis</span>' : '') + '</div>' +
-      (has ? '<div class="pv"><span>Nilai 1: <b>' + pv.n1 + '</b></span><span>Nilai 2: <b>' + pv.n2 + '</b></span><span class="r">Rerata: <b>' + ((pv.n1 + pv.n2) / 2).toFixed(1) + '</b></span></div>' : '<div class="nn">Belum ada nilai bulan kemarin.</div>') + '</div>';
+      (has ? '<div class="pv"><span>Nilai 1 (Kualitas): <b>' + pv.n1 + '</b></span><span>Nilai 2 (Kuantitas): <b>' + pv.n2 + '</b></span><span>Nilai 3 (Kehadiran): <b>' + (pv.n3 || '-') + '</b></span><span>Nilai 4 (Kedisiplinan): <b>' + (pv.n4 || '-') + '</b></span><span class="r">Skor: <b>' + (pv.skor || '-') + '</b></span><span class="r">Rerata ' + esc(String(f.prevPeriod || '').split(' ').pop()) + ': <b>' + (pv.avg != null ? String(pv.avg).replace('.', ',') : '-') + '</b></span></div>' : '<div class="nn">Belum ada nilai bulan kemarin.</div>') + '</div>' + nlCmp(f, e);
     var ab = f.absensi && f.absensi[e.key], abh;
     if (!f.absensiOn) abh = '<div class="ab">Data absensi belum terhubung ke spreadsheet.</div>';
     else if (ab && ab.length) abh = '<div class="ab has">' + ab.map(esc).join('<br>') + '</div>';
     else abh = '<div class="ab">Tidak ada catatan ketidakhadiran (Cuti, Sakit, Izin, Dispen, LP) pada bulan kemarin.</div>';
     pr += '<div class="sec"><div class="sh b"><span>Absensi bulan kemarin (' + esc(f.prevPeriod) + '):</span></div>' + abh + '</div>';
-    $('#nlWho').innerHTML = '<svg class="ico" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="15" r="10"/><path d="M8 46c0-9 8-14 18-14s18 5 18 14"/></svg><div class="lb">Operator aktif dinilai</div><h2>' + esc(e.nama) + '</h2><div class="m">' + (e.id ? '<span class="chip">' + esc(e.id) + '</span><i>|</i>' : '') + '<span>No. Reg: <b>' + esc(e.noReg) + '</b></span><i>|</i><span>Grup: <b class="g">' + esc(f.group) + '</b></span></div>' + (e.jab ? '<div class="j">Jab: ' + esc(e.jab) + '</div>' : '') + pr;
+    $('#nlWho').innerHTML = '<svg class="ico" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="15" r="10"/><path d="M8 46c0-9 8-14 18-14s18 5 18 14"/></svg><div class="lb">Operator aktif dinilai</div><h2>' + esc(e.nama) + '</h2><div class="m">' + (e.id ? '<span class="chip">' + esc(e.id) + '</span><i>|</i>' : '') + '<span>No. Reg: <b>' + esc(e.noReg) + '</b></span><i>|</i><span>Grup: <b class="g">' + esc(f.group) + '</b></span>' + (e.mtc ? '<i>|</i><span class="chip">Operator MTC</span>' : '') + '</div>' + (e.jab ? '<div class="j">Jab: ' + esc(e.jab) + '</div>' : '') + pr;
     [1, 2].forEach(function (q) {
       var box = $('#nlQ' + q + ' .nl-sc'); box.innerHTML = [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-n="' + n + '" aria-label="' + n + ' ' + NLB[n] + '" title="' + NLB[n] + '"' + (s[q - 1] === n ? ' class="on"' : '') + (edit ? '' : ' disabled') + '>' + n + '</button>'; }).join('');
     });
@@ -1288,7 +1300,7 @@
     var d = nlDone(); $('#nlReview').textContent = 'Tinjau nilai (' + d + ' dari ' + nlTotal() + ')'; $('#nlReview').disabled = d === 0;
   }
   function nlJumpFill() {
-    $('#nlJump').innerHTML = NL.form.employees.map(function (e, i) { var s = NL.sc[e.key]; return '<option value="' + i + '">' + (s && s[0] && s[1] ? '✓ ' : '') + esc(e.nama) + '</option>'; }).join('');
+    $('#nlJump').innerHTML = NL.form.employees.map(function (e, i) { var s = NL.sc[e.key]; return '<option value="' + i + '">' + (s && s[0] && s[1] ? '✓ ' : '') + esc(e.nama) + (e.mtc ? ' · MTC' : '') + '</option>'; }).join('');
   }
   function nlGo(i) { NL.i = Math.max(0, Math.min(nlTotal() - 1, i)); nlJumpFill(); nlDraw(); }
   function nlRender() {
@@ -1392,8 +1404,14 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { ta.select(); document.execCommand('copy'); ok(); });
     else { ta.select(); document.execCommand('copy'); ok(); }
   });
+  function nlCmpCell(f, e) {
+    if ((f.utama && !e.mtc) || (f.rek && !e.gk) || (!f.utama && !f.rek)) return '';
+    var d = nlCmpData(f, e); return d ? d.c.n1 + ' / ' + d.c.n2 : '<span style="opacity:.6">belum</span>';
+  }
   function nlReviewDraw() {
     NL.er = NL.er || {};
+    $('#nlRvCmp').textContent = NL.form.utama ? 'Nilai utama (MTC)' : NL.form.rek ? 'Rekomendasi (Kss grup)' : 'Pembanding';
+    $('#nlRvCmp').hidden = !(NL.form.utama || NL.form.rek);
     var f = NL.form, d = nlDone(), n = nlTotal();
     $('#nlSum').innerHTML = '<b>' + d + '</b> dari <b>' + n + '</b> karyawan sudah dinilai lengkap' + (n - d ? ' · <span style="color:#ff8da1">' + (n - d) + ' belum lengkap: draf belum bisa dikirim ke spreadsheet sebelum semua karyawan dinilai</span>' : ' · <span style="color:#7ef0b5">semua lengkap. Periksa, koreksi bila perlu (klik nama), lalu kirim.</span>') + '.';
     $('#nlRB').innerHTML = f.employees.map(function (e, i) {
@@ -1402,7 +1420,7 @@
         var o = '<option value="0"' + (v ? '' : ' selected') + '>-</option>'; for (var j = 1; j <= 5; j++) o += '<option value="' + j + '"' + (v === j ? ' selected' : '') + '>' + j + '</option>';
         return '<select class="pill ed' + (v ? ' p' + v : '') + '" data-e="' + e.key + '" data-q="' + q + '" aria-label="Nilai ' + q + ' ' + esc(e.nama) + '">' + o + '</select>';
       };
-      return '<tr' + (ok ? '' : ' class="miss"') + '><td>' + (i + 1) + '</td><td class="nm">' + (f.canEdit ? '<button type="button" class="nl-pen' + (NL.er[e.key] ? ' on' : '') + '" data-pen="' + e.key + '" aria-label="' + (NL.er[e.key] ? 'Selesai edit ' : 'Edit nilai ') + esc(e.nama) + '" title="Edit nilai"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>' : '') + '<span data-g="' + i + '">' + esc(e.nama) + '</span></td><td>' + pl(s[0], 1) + '</td><td>' + pl(s[1], 2) + '</td><td>' + (ok ? s[0] + s[1] : '-') + '</td><td>' + (ok ? '' : 'Belum lengkap') + '</td></tr>';
+      return '<tr' + (ok ? '' : ' class="miss"') + '><td>' + (i + 1) + '</td><td class="nm">' + (f.canEdit ? '<button type="button" class="nl-pen' + (NL.er[e.key] ? ' on' : '') + '" data-pen="' + e.key + '" aria-label="' + (NL.er[e.key] ? 'Selesai edit ' : 'Edit nilai ') + esc(e.nama) + '" title="Edit nilai"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>' : '') + '<span data-g="' + i + '">' + esc(e.nama) + '</span></td><td>' + pl(s[0], 1) + '</td><td>' + pl(s[1], 2) + '</td><td>' + (ok ? s[0] + s[1] : '-') + '</td>' + (f.utama || f.rek ? '<td>' + nlCmpCell(f, e) + '</td>' : '') + '<td>' + (ok ? '' : 'Belum lengkap') + '</td></tr>';
     }).join('');
     $('#nlSave').disabled = !f.canEdit || d !== n;
     $('#nlSave').textContent = d === n ? 'Simpan ke spreadsheet' : 'Lengkapi ' + (n - d) + ' karyawan lagi';
