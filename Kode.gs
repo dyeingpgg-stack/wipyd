@@ -3814,11 +3814,45 @@ function kimiaKritikal_() {
       d.rows.push(row); dariMut.push(nm);
     });
   } catch (eM3) { dariMut = []; }
-  const ket = [gandaN ? gandaN + ' baris ganda digabung' : '', bkIsi ? bkIsi + ' booking diisi dari tab Booking' : ''].filter(function (x) { return x; }).join(' \u00b7 ');
+  // Sumber utama angka Kritikal: sheet "Booked" (spreadsheet RESEPDB). KG <- Qoh 1, BOOKING <- Booking, AFS <- AFS 1, STOK GKI <- Stock GKI, SISA STOK <- GKD+GKI, REALISASI <- Realisasi Today.
+  // Item yang tidak ada di Booked tetap memakai angka lama. Baris total dihitung ulang dari jumlah item.
+  let booked = null, bookedN = 0, bookedErr = '';
+  try {
+    const sb = SpreadsheetApp.openById(RSP_ID_DB).getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === 'booked'; })[0];
+    if (!sb) throw new Error('sheet "Booked" tidak ditemukan');
+    const bv = sb.getDataRange().getValues();
+    if (bv.length >= 2) {
+      const bh = bv[0].map(function (x) { return String(x).replace(/\s+/g, ' ').trim().toLowerCase(); });
+      const bc = function (n) { return bh.indexOf(n); };
+      const cI = bc('item desc'), cQ = bc('qoh 1'), cB = bc('booking'), cR = bc('realisasi today'), cA = bc('afs 1'), cG = bc('stock gki'), cS = bc('gkd+gki');
+      if (cI < 0) throw new Error('kolom "Item Desc" tidak ada di sheet Booked');
+      const sk = function (x) { return String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+      const nm = function (x) { if (typeof x === 'number') return x; const s = String(x == null ? '' : x).trim(); if (!s) return NaN; const n = parseFloat(s.replace(/[^\d.,\-]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? NaN : n; };
+      const fm = function (n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ','); };
+      const map = {};
+      for (let r = 1; r < bv.length; r++) { const kk = sk(bv[r][cI]); if (kk && !(kk in map)) map[kk] = bv[r]; }
+      const fi5 = function (re) { return d.headers.findIndex(function (h) { return re.test(h); }); };
+      let iBk5 = fi5(/^BOOKING KIMIA DI ERP/i); if (iBk5 < 0) iBk5 = fi5(/^BOOKING$/i);
+      const tgt = [[fi5(/^KG$/i), cQ], [iBk5, cB], [fi5(/^STOK GKD DIKURANGI BOOKING/i), cA], [fi5(/^STOK GKI/i), cG], [fi5(/^SISA STOK/i), cS]].filter(function (z) { return z[0] >= 0 && z[1] >= 0; });
+      const totK = sk(d.headers[0]);
+      booked = {}; const sum = {};
+      d.rows.forEach(function (row) {
+        const kk = sk(row[0]);
+        if (!kk || kk === totK || /^TOTAL/.test(kk)) return;
+        const src = map[kk]; if (!src) return;
+        tgt.forEach(function (z) { const n = nm(src[z[1]]); if (!isNaN(n)) row[z[0]] = fm(n); });
+        const rl = cR >= 0 ? nm(src[cR]) : NaN;
+        booked[String(row[0])] = isNaN(rl) ? 0 : rl; bookedN++;
+      });
+      d.rows.forEach(function (row) { const kk = sk(row[0]); if (!kk || kk === totK || /^TOTAL/.test(kk)) return; tgt.forEach(function (z) { sum[z[0]] = (sum[z[0]] || 0) + (parseFloat(String(row[z[0]]).replace(/\./g, '').replace(',', '.')) || 0); }); });
+      d.rows.forEach(function (row) { const kk = sk(row[0]); if (kk === totK || /^TOTAL/.test(kk)) tgt.forEach(function (z) { row[z[0]] = fm(sum[z[0]] || 0); }); });
+    }
+  } catch (eBd) { booked = null; bookedErr = eBd.message; }
+  const ket = [gandaN ? gandaN + ' baris ganda digabung' : '', bookedN ? 'angka dari sheet Booked (' + bookedN + ' item)' : (bookedErr ? 'sheet Booked tidak terbaca: ' + bookedErr : ''), bkIsi ? bkIsi + ' booking diisi dari tab Booking' : ''].filter(function (x) { return x; }).join(' \u00b7 ');
   d.info = d.info + (ket ? (d.info ? ' \u00b7 ' : '') + ket : '');
   const info = d.info + (baru.length ? (d.info ? ' \u00b7 ' : '') + baru.length + ' item baru dari Booking' : '') +
     (dariMut.length ? (d.info || baru.length ? ' \u00b7 ' : '') + dariMut.length + ' item dari Mutasi (belum ada di sheet Kritikal): ' + dariMut.join(', ') : '');
-  return { success: true, headers: d.headers, rows: d.rows, total: d.rows.length, name: 'Kritikal', info: info };
+  return { success: true, headers: d.headers, rows: d.rows, total: d.rows.length, name: 'Kritikal', info: info, booked: booked, bookedErr: bookedErr };
 }
 
 

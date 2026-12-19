@@ -1560,20 +1560,22 @@
     };
     var items = [], totRow = null;
     d.rows.forEach(function (r, n) { if (isTot(r)) { if (!totRow) totRow = { r: r, n: n }; } else items.push({ r: r, n: n }); });
-    var sumCut = 0, sumErp = 0, sumRem = 0, nErp = 0, bkSheet = 0;
+    var bm = d.booked || null;   // angka dari sheet Booked sudah final: tidak dipotong lagi; Realisasi = kolom Realisasi Today
+    var sumCut = 0, sumErp = 0, sumRem = 0, nErp = 0, bkSheet = 0, sumCutNB = 0, sumRemNB = 0;
     var srcRows = items.map(function (it) {
-      var r = it.r, nm0 = key(r[0]), cut = dep ? (dep.cut[nm0] || 0) / 1000 : 0, rem = dep ? (dep.rem[nm0] || 0) / 1000 : 0, ev = erpOf(nm0), r2 = r.slice();
+      var r = it.r, nm0 = key(r[0]), isB = !!(bm && Object.prototype.hasOwnProperty.call(bm, String(r[0]))), cut = isB ? (bm[String(r[0])] || 0) : (dep ? (dep.cut[nm0] || 0) / 1000 : 0), rem = dep ? (dep.rem[nm0] || 0) / 1000 : 0, ev = erpOf(nm0), r2 = r.slice();
       var b0 = iB0 >= 0 ? krNum(r[iB0]) : NaN; if (!isNaN(b0)) bkSheet += b0;
-      var cc = applyCut(r2, cut, rem);
+      var cc = isB ? {} : applyCut(r2, cut, rem);
+      if (!isB) { sumCutNB += cut; sumRemNB += rem; }
       sumCut += cut; sumRem += rem; if (ev !== null) { sumErp += ev; nErp++; }
-      r2.splice(ins, 0, erpOk ? (ev === null ? '' : krFmt(ev)) : (ERPST.err ? '' : '…'), dep ? (rem > 0 ? krFmt(rem) : '') : '…', dep ? (cut > 0 ? krFmt(cut) : '') : '…');
+      r2.splice(ins, 0, erpOk ? (ev === null ? '' : krFmt(ev)) : (ERPST.err ? '' : '…'), dep ? (rem > 0 ? krFmt(rem) : '') : '…', (isB || dep) ? (cut > 0 ? krFmt(cut) : '') : '…');
       r2.cut = cut; r2.cc = cc;
       return r2;
     });
     var totR2 = null;
     if (totRow) {   // baris total: KG/BOOKING dipotong total realisasi; BOOKING ERP, RENCANA dan REALISASI = jumlah semua item
-      var tr = totRow.r.slice(), tcc = applyCut(tr, sumCut, sumRem);
-      tr.splice(ins, 0, erpOk ? (nErp ? krFmt(sumErp) : '') : (ERPST.err ? '' : '…'), dep ? (sumRem > 0 ? krFmt(sumRem) : '') : '…', dep ? (sumCut > 0 ? krFmt(sumCut) : '') : '…');
+      var tr = totRow.r.slice(), tcc = bm ? applyCut(tr, sumCutNB, sumRemNB) : applyCut(tr, sumCut, sumRem);
+      tr.splice(ins, 0, erpOk ? (nErp ? krFmt(sumErp) : '') : (ERPST.err ? '' : '…'), dep ? (sumRem > 0 ? krFmt(sumRem) : '') : '…', (bm || dep) ? (sumCut > 0 ? krFmt(sumCut) : '') : '…');
       tr.cut = sumCut; tr.cc = tcc; totR2 = tr;
     }
     var fi = function (re) { return hd.findIndex(function (h) { return re.test(h); }); };
@@ -1628,7 +1630,7 @@
       }).join('') + '<td class="r' + (o.saran > 0 ? ' kr-yel' : '') + '">' + (isNaN(o.saran) ? '<span class="dim">-</span>' : o.saran > 0 ? fmtId(o.saran, 2) : '0') + '</td></tr>';
     }).join('');
     var nShown = rows.length - (rows.length && rows[0].tot ? 1 : 0);
-    $('#n' + 'Kritikal').textContent = nShown + ' dari ' + all.length + ' item' + (d.info ? ' · ' + d.info : '') + ' · saran order untuk target ' + KR.target + ' hari' + (dep ? ' · Rencana = seluruh kimia Plan (' + (dep.lotsRem + dep.lotsIn) + ' lot); Realisasi = ' + dep.lotsIn + ' lot Plan sudah di WIP, kimianya memotong KG dan BOOKING (sel kuning)' : KR.depErr ? ' · Rencana gagal dimuat: ' + KR.depErr : ' · memuat Rencana...') + (ERPST.err ? ' · Booking ERP gagal dimuat: ' + ERPST.err : erpOk ? ' · Booking ERP: ' + nErp + ' item cocok di StockBalance' + (KIM.erp.hdr ? ' (kolom "' + KIM.erp.hdr + '")' : '') : '');
+    $('#n' + 'Kritikal').textContent = nShown + ' dari ' + all.length + ' item' + (d.info ? ' · ' + d.info : '') + ' · saran order untuk target ' + KR.target + ' hari' + (dep ? ' · Rencana = seluruh kimia Plan (' + (dep.lotsRem + dep.lotsIn) + ' lot); ' + (d.booked ? 'KG, Booking, Realisasi, AFS, Stok GKI dan Sisa Stok dari sheet Booked' : 'Realisasi = ' + dep.lotsIn + ' lot Plan sudah di WIP, kimianya memotong KG dan BOOKING (sel kuning)') : KR.depErr ? ' · Rencana gagal dimuat: ' + KR.depErr : ' · memuat Rencana...') + (ERPST.err ? ' · Booking ERP gagal dimuat: ' + ERPST.err : erpOk ? ' · Booking ERP: ' + nErp + ' item cocok di StockBalance' + (KIM.erp.hdr ? ' (kolom "' + KIM.erp.hdr + '")' : '') : '');
     // selisih Booking Kritikal vs tab Booking (poin: kenapa totalnya bisa beda)
     var df = '';
     if (KIM.booking && iB0 >= 0) {

@@ -1375,7 +1375,11 @@
   /* Pengingat WhatsApp (admin): daftar grup yang nilainya belum lengkap + pesan siap kirim */
   function remBuild(r) {
     REM.r = r; var gr = r.groups.filter(function (g) { return !g.lengkap; });
-    $('#nlRemSt').innerHTML = r.groups.map(function (g) { return '<div><span class="' + (g.lengkap ? 'ok' : 'no') + '">' + (g.lengkap ? '✓' : '✗') + '</span> Grup <b>' + esc(g.grup) + '</b>: ' + g.done + ' dari ' + g.total + ' karyawan sudah dinilai</div>'; }).join('');
+    var blm = r.groups.reduce(function (t, g) { return t + g.pending; }, 0), tot = r.groups.reduce(function (t, g) { return t + g.total; }, 0);
+    $('#nlRemSt').innerHTML = '<div style="margin-bottom:6px"><b>' + gr.length + '</b> dari <b>' + r.groups.length + '</b> grup belum selesai · <b>' + blm + '</b> dari ' + tot + ' karyawan belum dinilai</div>' + r.groups.map(function (g) {
+      if (g.lengkap) return '<div><span class="ok">✓</span> Grup <b>' + esc(g.grup) + '</b>: semua <b>' + g.total + '</b> karyawan sudah dinilai</div>';
+      return '<div><span class="no">✗</span> Grup <b>' + esc(g.grup) + '</b>: <b class="no">' + g.pending + ' karyawan belum dinilai</b> ' + (g.done ? '(' + g.done + ' dari ' + g.total + ' sudah masuk)' : '(belum ada nilai masuk)') + '</div>';
+    }).join('');
     var tx;
     if (!gr.length) tx = 'Semua grup sudah selesai input penilaian periode ' + r.period + '. Tidak ada yang perlu diingatkan.';
     else {
