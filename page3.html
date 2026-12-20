@@ -1723,7 +1723,8 @@
         var dep = KR.dep; if (!dep && !KR.depP && !KR.depErr) krDeps();
         erpEnsure(); var ier = hd.length;
         rows = rows.map(function (r) {   // potong Booking dengan realisasi (lot Plan yang sudah terinput di WIP) + kolom virtual BOOKING ERP
-          var n = key(r[it]), g = numId(r[ib]), cg = dep ? Math.min(g, dep.cut[n] || 0) : 0, r2 = r.slice();
+          var n = key(r[it]), g = numId(r[ib]), cg = dep && !KIM.booking.bookedOn ? Math.min(g, dep.cut[n] || 0) : 0, r2 = r.slice();   // angka dari sheet Booked sudah final: tidak dipotong lagi
+
           if (cg > 0) { var ng = g - cg; r2[ib] = bkNum(ng); if (ikg >= 0) r2[ikg] = bkNum(ng / 1000); r2.cg = cg; }
           var ev = erpOf(n);
           r2[ier] = KIM.erp ? (ev === null ? '' : bkNum(ev)) : '\u2026';

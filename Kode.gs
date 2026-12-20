@@ -3353,7 +3353,45 @@ function kimiaBookingVirtual_(res) {
     const n = iItem >= 0 ? norm(r[iItem]) : '';
     return r.concat([(ka[n] || []).slice(0, 3).join(', '), (kb[n] || []).slice(0, 3).join(', '), lot[n] ? String(lot[n]) : '', lotN[n] ? String(lotN[n]) : '']);
   });
+  // Sumber angka Booking: sheet "Booked" (RESEPDB). Jumlah Bon <- kolom jumlah bon, Jumlah Lot <- kolom jumlah lot, Booking (gram) = kolom BOOKED_KOLOM_BOOKING x 1000, Booking (kg) = kolom itu.
+  // Item yang tidak ada di Booked dibiarkan; item Booked dengan nilai > 0 yang belum ada di sheet Booking ditambahkan. Kolom lain tidak berubah.
+  try {
+    const sb = SpreadsheetApp.openById(RSP_ID_DB).getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === 'booked'; })[0];
+    if (sb) {
+      const bv = sb.getDataRange().getValues();
+      const bh = bv[0].map(function (x) { return String(x).replace(/\s+/g, ' ').trim().toLowerCase(); });
+      const cI = bh.indexOf('item desc'), cV = bh.indexOf(BOOKED_KOLOM_BOOKING);
+      const pilih = function (re) { const c = bh.map(function (h, i) { return re.test(h) ? i : -1; }).filter(function (i) { return i >= 0; }); const j = c.filter(function (i) { return /jumlah|jml|\u2211/.test(bh[i]); }); return j.length ? j[0] : (c.length ? c[0] : -1); };
+      const cBon = pilih(/bon/), cLot = pilih(/\blot\b/);
+      const hI = res.headers.findIndex(function (h) { return /^item$/i.test(h); }), hB = res.headers.findIndex(function (h) { return /^booking$/i.test(h); }),
+        hK = res.headers.findIndex(function (h) { return /^booking \(kg\)$/i.test(h); }), hL = res.headers.findIndex(function (h) { return /^lot$/i.test(h); }), hJ = res.headers.findIndex(function (h) { return /^jumlah lot$/i.test(h); }),
+        hE = res.headers.findIndex(function (h) { return /^kode entry$/i.test(h); }), hC = res.headers.findIndex(function (h) { return /^kode kimia$/i.test(h); });
+      if (cI >= 0 && cV >= 0 && hI >= 0 && hB >= 0) {
+        const sk = function (x) { return String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+        const nm = function (x) { if (typeof x === 'number') return x; const s = String(x == null ? '' : x).trim(); if (!s) return NaN; const n = parseFloat(s.replace(/[^\d.,\-]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? NaN : n; };
+        const map = {}; for (let r = 1; r < bv.length; r++) { const kk = sk(bv[r][cI]); if (kk && !(kk in map)) map[kk] = { row: bv[r], nama: String(bv[r][cI]).replace(/\s+/g, ' ').trim() }; }
+        const ada = {}, put = function (r, src) {
+          const v = nm(src[cV]); if (isNaN(v)) return;
+          r[hB] = String(Math.round(v * 1000 * 10) / 10).replace('.', ','); if (hK >= 0) r[hK] = String(Math.round(v * 10000) / 10000).replace('.', ',');
+          if (hL >= 0 && cBon >= 0 && !isNaN(nm(src[cBon]))) r[hL] = String(Math.round(nm(src[cBon])));
+          if (hJ >= 0 && cLot >= 0 && !isNaN(nm(src[cLot]))) r[hJ] = String(Math.round(nm(src[cLot])));
+        };
+        res.rows.forEach(function (r) { const kk = sk(r[hI]); ada[kk] = 1; if (map[kk]) put(r, map[kk].row); });
+        Object.keys(map).forEach(function (kk) {
+          if (ada[kk] || /^TOTAL/.test(kk)) return;
+          const v = nm(map[kk].row[cV]); if (!(v > 0)) return;
+          const r = []; for (let i = 0; i < res.headers.length; i++) r.push('');
+          r[hI] = map[kk].nama; const n = norm(map[kk].nama);
+          if (hE >= 0) r[hE] = (ka[n] || []).slice(0, 3).join(', '); if (hC >= 0) r[hC] = (kb[n] || []).slice(0, 3).join(', ');
+          put(r, map[kk].row); res.rows.push(r);
+        });
+        res.bookedOn = true;
+      }
+    }
+  } catch (eBkd) { res.bookedErr = eBkd.message; }
 }
+// Kolom sheet "Booked" untuk angka BOOKING di tab Booking. Dipakai 'booking' (kolom Booking). Bila memang harus kolom Qoh 1, ubah menjadi 'qoh 1'.
+const BOOKED_KOLOM_BOOKING = 'booking';
 
 // Jumlah BON per item kimia (bukan KIKC): banyaknya bon (NO DBB) BERBEDA di sheet C.dbb (lot Confirmed) yang resepnya (sheet RESEP) memakai item itu.
 // Lot C.dbb dicocokkan ke RESEP lewat KIKC + kode resep (awalan boleh beda panjang) + no bon; bila no bon tidak cocok cukup KIKC + kode resep. Hasil di-cache 10 menit.
@@ -4586,14 +4624,42 @@ function spkTabel(token, sheetName) {
       rows = rows.filter(function (r) { return ok[spkReg_(r[iReg])]; });
       const iGr = hn.findIndex(function (x) { return /^(grup|group)$/.test(x); }), shn = (SPK_ROLE_SHEET[ses.key] || '').toLowerCase();
       if (iGr >= 0 && shn && sheetName === 'Penilaian') {   // operator MTC punya 2 penilaian (MTC dan grupnya): tiap role hanya melihat baris dari sheet-nya sendiri, tidak dobel
-        rows = rows.filter(function (r) { const g = spkKey_(r[iGr]).replace(/^kss/, ''); return !g || g === shn; });
+        rows = rows.filter(function (r) { const g = spkKey_(r[iGr]).replace(/^(kss|grup|group)/, ''); return !g || g === shn; });
       }
     } else if (iRole >= 0) {
       const sh = SPK_ROLE_SHEET[ses.key] || '';
       rows = rows.filter(function (r) { const c = spkKey_(r[iRole]); return c === ses.key || (sh && c === sh.toLowerCase()); });
     } else throw new Error('Sheet ' + sheetName + ' tidak punya kolom NO.REG atau Role/Grup, jadi data tidak bisa dibatasi per role.');
   }
-  return { headers: headers, rows: rows, admin: !!ses.admin };
+  // Penilaian: baris yang sudah diinput lewat modul Input Nilai (sheet nilai A/B/C/NS/MTC/LAB/QC) tetapi belum ada di sheet "Penilaian" ikut ditampilkan, supaya bulan terbaru tidak hilang.
+  let tambah = 0;
+  if (sheetName === 'Penilaian') {
+    try {
+      const nk = function (x) { return String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, ''); };
+      const gk = function (x) { return spkKey_(x).replace(/^(kss|grup|group)/, ''); };
+      const iP = hn.findIndex(function (x) { return /^periode/.test(x); }), iRg = hn.findIndex(function (x) { return /^no\.?\s?reg$/.test(x); }), iG2 = hn.findIndex(function (x) { return /^(grup|group)$/.test(x); });
+      if (iP >= 0 && iRg >= 0) {
+        const have = {}; rows.forEach(function (r) { have[nk(r[iP]) + '|' + spkReg_(r[iRg]) + '|' + (iG2 >= 0 ? gk(r[iG2]) : '')] = 1; });
+        const sheets = ses.admin ? Object.keys(SPK_ROLE_SHEET).map(function (x) { return SPK_ROLE_SHEET[x]; }) : [SPK_ROLE_SHEET[ses.key]].filter(function (x) { return x; });
+        const ss = SpreadsheetApp.openById(SPK_SS_ID), all = ss.getSheets();
+        sheets.forEach(function (nm) {
+          const sh = all.filter(function (s) { return s.getName().trim().toLowerCase() === nm.toLowerCase(); })[0];
+          if (!sh || sh.getLastRow() < 2) return;
+          const nv = sh.getDataRange().getDisplayValues(), nh = nv[0].map(nk), g = nm.toLowerCase();
+          const col = hn.map(function (h) { return nh.indexOf(nk(h)); });
+          for (let r = 1; r < nv.length; r++) {
+            const row = nv[r], per = nk(row[col[iP]]), reg = spkReg_(row[col[iRg]]);
+            if (!per || !reg) continue;
+            if (have[per + '|' + reg + '|' + g] || have[per + '|' + reg + '|']) continue;
+            have[per + '|' + reg + '|' + g] = 1;
+            const out = col.map(function (ci, ix) { return ci >= 0 ? str_(row[ci]).trim() : (ix === iG2 ? nm : ''); });
+            rows.push(out); tambah++;
+          }
+        });
+      }
+    } catch (eT) { /* tanpa tambahan */ }
+  }
+  return { headers: headers, rows: rows, admin: !!ses.admin, tambah: tambah };
 }
 
 // Diagnosa SPK: jalankan dari editor Apps Script (pilih diagnosaSpk > Run), lalu buka Execution log dan kirim hasilnya.

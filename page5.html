@@ -891,6 +891,9 @@
   .nl-act{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.nl-act .btn{flex:1 1 160px}
   #nlRB select.ed{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-align:center;text-align-last:center;background:#2a3358;padding:2px 4px;min-width:34px}
   #nlRB select.ed:focus{outline:2px solid #5de0ff}#nlRB select.ed option{color:#000;background:#fff}
+  .nl-lock{border:1px solid rgba(16,217,154,.45);background:rgba(16,217,154,.1);color:#7ef0b5;border-radius:12px;padding:10px 14px;font-size:13px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .nl-lock .btn{min-height:36px;font-size:13px;padding:0 14px}
+  #nlForm.locked .nl-sc button{opacity:.55;cursor:not-allowed}
   .nl-rem{display:flex;flex-direction:column;gap:10px}.nl-rem>.btn{align-self:flex-start}
   .nl-rembox{border:1px solid rgba(var(--c-rgb),.3);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;background:rgba(var(--c-rgb),.06)}
   .nl-remst{font-size:13px;line-height:1.7}.nl-remst .ok{color:#7ef0b5}.nl-remst .no{color:#ff8da1}
@@ -1049,6 +1052,7 @@
         </div>
         <div class="spk-empty" id="nlSt">Memuat daftar karyawan...</div>
         <div class="nl-closed" id="nlClosed" hidden></div>
+        <div class="nl-lock" id="nlLock" hidden><span id="nlLockTx"></span><button type="button" class="btn" id="nlUnlock">Buka kunci untuk koreksi</button></div>
         <div id="nlForm" hidden>
           <div class="nl-card" id="nlWho"></div>
           <div class="nl-q" id="nlQ1"><h3>Kualitas (Nilai 1)</h3><p>Skala penilaian 1 (Kurang) sampai 5 (Istimewa)</p><div class="nl-sc" data-q="1"></div></div>
@@ -1266,6 +1270,18 @@
     me[nlDraftKey()] = o; all[dUser()] = me; lsSet(DKEY, JSON.stringify(all));
   }
   function nlTotal() { return NL.form.employees.length; }
+  /* Kunci: bila semua karyawan sudah tersimpan di spreadsheet untuk periode ini, form dikunci supaya tombol angka tidak tertekan tanpa sengaja. "Buka kunci" (konfirmasi) untuk koreksi. */
+  function nlCan() { return !!NL.form && NL.form.canEdit && !NL.lock; }
+  function nlLockCalc() {
+    var f = NL.form; if (!f || NL.unlock) return false;
+    return f.employees.length > 0 && f.employees.every(function (e) { var v = f.saved && f.saved[e.key]; return v && v.n1 && v.n2; });
+  }
+  function nlLockUi() {
+    var b = $('#nlLock'); if (!b) return;
+    b.hidden = !NL.lock; $('#nlLockTx').textContent = 'Nilai periode ' + (NL.form ? NL.form.period.readable : '') + ' sudah terkirim ke spreadsheet. Input dikunci agar tidak salah tekan.';
+    $('#nlReset').style.display = NL.lock ? 'none' : '';
+    $('#nlForm').classList.toggle('locked', !!NL.lock);
+  }
   function nlDone() { return NL.form.employees.filter(function (e) { var s = NL.sc[e.key]; return s && s[0] && s[1]; }).length; }
   /* Nilai pembanding operator MTC: di form Kss grup = nilai UTAMA dari Kss MTC; di form Kss MTC = nilai REKOMENDASI dari Kss grupnya */
   function nlCmpData(f, e) { var c = f.utama ? f.utama[e.key] : f.rek ? f.rek[e.key] : null; return c ? { c: c, utama: !!f.utama } : null; }
@@ -1280,7 +1296,7 @@
       (c.n3 ? '<span>Nilai 3: <b>' + c.n3 + '</b></span>' : '') + (c.n4 ? '<span>Nilai 4: <b>' + c.n4 + '</b></span>' : '') + '<span class="r">Skor: <b>' + c.skor + '</b></span></div></div>';
   }
   function nlDraw() {
-    var f = NL.form, e = f.employees[NL.i], s = NL.sc[e.key] || [0, 0], pv = f.prev[e.key], edit = f.canEdit;
+    var f = NL.form, e = f.employees[NL.i], s = NL.sc[e.key] || [0, 0], pv = f.prev[e.key], edit = nlCan();
     var has = pv && pv.n1 && pv.n2;
     var pr = '<div class="sec"><div class="sh g"><span>Periode bulan kemarin (' + esc(f.prevPeriod) + '):</span>' + (has ? '<span class="bdg">Tersedia otomatis</span>' : '') + '</div>' +
       (has ? '<div class="pv"><span>Nilai 1 (Kualitas): <b>' + pv.n1 + '</b></span><span>Nilai 2 (Kuantitas): <b>' + pv.n2 + '</b></span><span>Nilai 3 (Kehadiran): <b>' + (pv.n3 || '-') + '</b></span><span>Nilai 4 (Kedisiplinan): <b>' + (pv.n4 || '-') + '</b></span><span class="r">Skor: <b>' + (pv.skor || '-') + '</b></span><span class="r">Rerata ' + esc(String(f.prevPeriod || '').split(' ').pop()) + ': <b>' + (pv.avg != null ? String(pv.avg).replace('.', ',') : '-') + '</b></span></div>' : '<div class="nn">Belum ada nilai bulan kemarin.</div>') + '</div>' + nlCmp(f, e);
@@ -1310,7 +1326,7 @@
     var cl = $('#nlClosed'); cl.hidden = f.canEdit; if (!f.canEdit) cl.textContent = 'Input ditutup. Penilaian dibuka tanggal 15-25 setiap bulan (hari ini tanggal ' + f.period.day + '). Anda masih bisa melihat nilai yang sudah masuk.';
     $('#nlRev').hidden = true;
     if (!f.employees.length) { $('#nlForm').hidden = true; $('#nlSt').hidden = false; $('#nlSt').textContent = 'Belum ada karyawan aktif di grup ini (sheet Employe).'; return; }
-    $('#nlSt').hidden = true; $('#nlForm').hidden = false;
+    $('#nlSt').hidden = true; $('#nlForm').hidden = false; nlLockUi();
     nlGo(Math.min(NL.i, nlTotal() - 1));
   }
   function nlLoad(asRole, keepIdx) {
@@ -1320,6 +1336,7 @@
       NL.form = f; NL.asRole = f.role; if (!keepIdx) NL.i = 0;
       NL.er = {}; NL.sc = {}; Object.keys(f.saved || {}).forEach(function (k) { var v = f.saved[k]; if (v.n1 && v.n2) NL.sc[k] = [v.n1, v.n2]; });   // nilai yang sudah tersimpan
       var dr = (dAll()[dUser()] || {})[nlDraftKey()] || {}; Object.keys(dr).forEach(function (k) { NL.sc[k] = dr[k]; });   // draf yang belum dikirim menimpa
+      NL.unlock = false; NL.lock = nlLockCalc();
       nlRender();
     }).catch(function (e) { if (!spkExpired(e)) { $('#nlSt').hidden = false; $('#nlSt').textContent = 'Gagal memuat: ' + errMsg(e); } })
       .then(function () { NL.busy = false; });
@@ -1349,7 +1366,7 @@
     nlSet(+b.parentNode.getAttribute('data-q'), +b.getAttribute('data-n'));
   });
   document.addEventListener('keydown', function (e) {
-    if (!NL.form || !NL.form.canEdit || $('#nlForm').hidden || !$('#nlForm').offsetParent || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!nlCan() || $('#nlForm').hidden || !$('#nlForm').offsetParent || e.ctrlKey || e.metaKey || e.altKey) return;
     var t = e.target, tg = t && t.tagName;
     if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || (t && t.isContentEditable)) return;
     if (document.querySelector('.modal.show,.sheet-backdrop.show')) return;
@@ -1420,26 +1437,31 @@
     $('#nlSum').innerHTML = '<b>' + d + '</b> dari <b>' + n + '</b> karyawan sudah dinilai lengkap' + (n - d ? ' · <span style="color:#ff8da1">' + (n - d) + ' belum lengkap: draf belum bisa dikirim ke spreadsheet sebelum semua karyawan dinilai</span>' : ' · <span style="color:#7ef0b5">semua lengkap. Periksa, koreksi bila perlu (klik nama), lalu kirim.</span>') + '.';
     $('#nlRB').innerHTML = f.employees.map(function (e, i) {
       var s = NL.sc[e.key] || [0, 0], ok = s[0] && s[1], pl = function (v, q) {
-        if (!f.canEdit || !NL.er[e.key]) return v ? '<span class="pill p' + v + '">' + v + '</span>' : '-';
+        if (!nlCan() || !NL.er[e.key]) return v ? '<span class="pill p' + v + '">' + v + '</span>' : '-';
         var o = '<option value="0"' + (v ? '' : ' selected') + '>-</option>'; for (var j = 1; j <= 5; j++) o += '<option value="' + j + '"' + (v === j ? ' selected' : '') + '>' + j + '</option>';
         return '<select class="pill ed' + (v ? ' p' + v : '') + '" data-e="' + e.key + '" data-q="' + q + '" aria-label="Nilai ' + q + ' ' + esc(e.nama) + '">' + o + '</select>';
       };
-      return '<tr' + (ok ? '' : ' class="miss"') + '><td>' + (i + 1) + '</td><td class="nm">' + (f.canEdit ? '<button type="button" class="nl-pen' + (NL.er[e.key] ? ' on' : '') + '" data-pen="' + e.key + '" aria-label="' + (NL.er[e.key] ? 'Selesai edit ' : 'Edit nilai ') + esc(e.nama) + '" title="Edit nilai"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>' : '') + '<span data-g="' + i + '">' + esc(e.nama) + '</span></td><td>' + pl(s[0], 1) + '</td><td>' + pl(s[1], 2) + '</td><td>' + (ok ? s[0] + s[1] : '-') + '</td>' + (f.utama || f.rek ? '<td>' + nlCmpCell(f, e) + '</td>' : '') + '<td>' + (ok ? '' : 'Belum lengkap') + '</td></tr>';
+      return '<tr' + (ok ? '' : ' class="miss"') + '><td>' + (i + 1) + '</td><td class="nm">' + (nlCan() ? '<button type="button" class="nl-pen' + (NL.er[e.key] ? ' on' : '') + '" data-pen="' + e.key + '" aria-label="' + (NL.er[e.key] ? 'Selesai edit ' : 'Edit nilai ') + esc(e.nama) + '" title="Edit nilai"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>' : '') + '<span data-g="' + i + '">' + esc(e.nama) + '</span></td><td>' + pl(s[0], 1) + '</td><td>' + pl(s[1], 2) + '</td><td>' + (ok ? s[0] + s[1] : '-') + '</td>' + (f.utama || f.rek ? '<td>' + nlCmpCell(f, e) + '</td>' : '') + '<td>' + (ok ? '' : 'Belum lengkap') + '</td></tr>';
     }).join('');
-    $('#nlSave').disabled = !f.canEdit || d !== n;
+    $('#nlSave').disabled = !nlCan() || d !== n;
+    if (NL.lock) { $('#nlSave').textContent = 'Terkunci (sudah terkirim)'; $('#nlBack').textContent = 'Kembali'; return; }
     $('#nlSave').textContent = d === n ? 'Simpan ke spreadsheet' : 'Lengkapi ' + (n - d) + ' karyawan lagi';
     $('#nlBack').textContent = d === n ? 'Kembali menilai' : 'Lanjut menilai';
   }
   $('#nlReview').addEventListener('click', function () { nlReviewDraw(); $('#nlForm').hidden = true; $('#nlRev').hidden = false; });
   $('#nlBack').addEventListener('click', function () { $('#nlRev').hidden = true; $('#nlForm').hidden = false; var o = nlDone() === nlTotal() ? -1 : nlFirstOpen(NL.i - 1 < 0 ? nlTotal() - 1 : NL.i - 1); if (o >= 0) nlGo(o); });
   /* Edit langsung di draf koreksi: ubah nilai lewat pilihan di tiap sel, ringkasan & tombol kirim ikut diperbarui */
+  $('#nlUnlock').addEventListener('click', function () {
+    if (!window.confirm('Buka kunci? Nilai yang sudah terkirim bisa diubah dan dikirim ulang (menimpa nilai di spreadsheet).')) return;
+    NL.unlock = true; NL.lock = false; nlLockUi(); nlDraw(); if (!$('#nlRev').hidden) nlReviewDraw();
+  });
   $('#nlRB').addEventListener('click', function (e) {   // ikon pensil: buka / tutup mode edit pada satu baris
     var t = e.target.closest ? e.target.closest('[data-pen]') : null; if (!t) return;
     var k = t.getAttribute('data-pen'); if (NL.er[k]) delete NL.er[k]; else NL.er[k] = 1;
     nlReviewDraw();
   });
   $('#nlRB').addEventListener('change', function (e) {
-    var t = e.target; if (!t.classList || !t.classList.contains('ed') || !NL.form.canEdit) return;
+    var t = e.target; if (!t.classList || !t.classList.contains('ed') || !nlCan()) return;
     var k = t.getAttribute('data-e'), q = +t.getAttribute('data-q'), s = NL.sc[k] || [0, 0];
     s[q - 1] = +t.value; NL.sc[k] = s; if (!s[0] && !s[1]) delete NL.sc[k];
     nlDraftSave(); nlJumpFill(); nlReviewDraw();
@@ -1546,6 +1568,7 @@
       body = rows.slice(0, TBL_MAX).map(function (r) { return '<tr>' + all.map(function (c) { return '<td>' + esc(r[c.i]) + '</td>'; }).join('') + '</tr>'; });
       info = shownAll + ' dari ' + total + ' baris';
     }
+    if (p === 'nil' && T.tambah) info += ' · ' + T.tambah + ' baris dari sheet nilai grup (belum ada di sheet Penilaian)';
     $('#' + p + 'N').textContent = info + (shownAll > TBL_MAX ? ' (tampil ' + TBL_MAX + ' pertama, gunakan pencarian)' : '');
     $('#' + p + 'H').innerHTML = head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('');
     $('#' + p + 'B').innerHTML = body.join('');
@@ -1556,7 +1579,7 @@
   function tblLoad(p, force) {
     var T = TBL[p]; if (!SPK.token || T.busy || (T.loaded && !force)) return;
     T.busy = true; $('#' + p + 'St').hidden = false; $('#' + p + 'St').textContent = 'Memuat data...'; $('#' + p + 'W').classList.add('hidden');
-    gs('spkTabel', SPK.token, T.sheet).then(function (r) { T.h = r.headers || []; T.rows = r.rows || []; T.admin = !!r.admin; T.sel = null; T.loaded = true; tblDraw(p); })
+    gs('spkTabel', SPK.token, T.sheet).then(function (r) { T.h = r.headers || []; T.rows = r.rows || []; T.admin = !!r.admin; T.tambah = r.tambah || 0; T.sel = null; T.loaded = true; tblDraw(p); })
       .catch(function (e) { if (!spkExpired(e)) { $('#' + p + 'St').hidden = false; $('#' + p + 'St').textContent = 'Gagal memuat: ' + errMsg(e); } })
       .then(function () { T.busy = false; });
   }
