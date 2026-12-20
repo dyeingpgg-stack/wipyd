@@ -178,6 +178,7 @@ const API_FUNCS = {
   spkUsers: function () { return spkUsers(); },
   spkLogout: function (a) { return spkLogout(a[0]); },
   spkEmploye: function (a) { return spkEmploye(a[0]); },
+  spkDept: function (a) { return spkDept(a[0]); },
   spkNilaiKaryawan: function (a) { return spkNilaiKaryawan(a[0]); },
   spkTabel: function (a) { return spkTabel(a[0], a[1]); },
   spkNilaiForm: function (a) { return spkNilaiForm(a[0], a[1]); },
@@ -4362,6 +4363,23 @@ function spkEmpRows_(ses, E, hanyaAktif) {
     out.push({ r: r + 1, row: row });
   }
   return out;
+}
+// Sub tab Dept: sheet "Dept" bila sudah dibuat (non-admin hanya baris karyawan role-nya bila ada kolom NO.REG); belum ada sheet -> data Employe seperti sekarang.
+function spkDept(token) {
+  const ses = spkCek_(token);
+  if (!ses.key) throw new Error('Role akun ini kosong di sheet "User". Hubungi admin.');
+  const ss = SpreadsheetApp.openById(SPK_SS_ID);
+  const sh = ss.getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === 'dept'; })[0];
+  if (!sh || sh.getLastRow() < 1) { const e = spkEmploye(token); e.sumber = 'Employe'; return e; }
+  const v = sh.getDataRange().getDisplayValues();
+  let n = v[0].length; while (n > 0 && !str_(v[0][n - 1]).trim()) n--;
+  const hn = v[0].slice(0, n).map(spkNorm_), headers = v[0].slice(0, n).map(function (x) { return str_(x).trim(); });
+  let rows = v.slice(1).map(function (r) { return r.slice(0, n); }).filter(function (r) { return r.some(function (c) { return str_(c).trim(); }); });
+  if (!ses.admin) {
+    const iReg = hn.findIndex(function (x) { return /^no\.?\s?reg$/.test(x); });
+    if (iReg >= 0) { const ok = {}; spkNilaiEmp_(ses.key).forEach(function (e) { ok[spkReg_(e.noReg)] = 1; }); rows = rows.filter(function (r) { return ok[spkReg_(r[iReg])]; }); }
+  }
+  return { headers: headers, rows: rows, sumber: 'Dept', admin: !!ses.admin };
 }
 function spkEmploye(token) {
   const ses = spkCek_(token);

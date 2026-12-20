@@ -770,6 +770,9 @@
   .spk-card .btn{width:100%;margin-top:16px;min-height:48px}
   .spk-bar{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
   .spk-bar b{color:var(--text)}.spk-bar span{color:var(--dim);font-size:13px}
+  .spk-sub2{display:flex;gap:4px;padding:3px;border:1px solid var(--edge);border-radius:14px;background:rgba(var(--w-rgb),.04);align-self:flex-start;width:max-content;max-width:100%;overflow-x:auto}
+  .spk-sub2 button{appearance:none;border:1px solid transparent;background:transparent;color:var(--dim);font:600 13px/1 var(--display);padding:0 14px;min-height:36px;border-radius:11px;cursor:pointer;white-space:nowrap}
+  .spk-sub2 button.on{color:var(--cyan);background:rgba(var(--c-rgb),.14);border-color:rgba(var(--c-rgb),.4)}
   .spk-sub{display:flex;gap:4px;padding:3px;border:1px solid var(--edge);border-radius:14px;background:rgba(var(--w-rgb),.04);align-self:flex-start;max-width:100%;overflow-x:auto}
   .spk-sub button{appearance:none;border:1px solid transparent;background:transparent;color:var(--dim);font:600 13px/1 var(--display);padding:0 14px;min-height:36px;border-radius:11px;cursor:pointer;white-space:nowrap}
   .spk-sub button.on{color:var(--cyan);background:rgba(var(--c-rgb),.14);border-color:rgba(var(--c-rgb),.4)}
@@ -1077,9 +1080,21 @@
         <button type="button" data-hr="abs" role="tab" aria-selected="false">Absensi</button>
       </div>
       <div id="hrEmp" data-hrp="emp">
+        <div class="spk-sub2" id="empSub" role="tablist" aria-label="Sub tab Employe" style="margin-bottom:10px">
+          <button type="button" class="on" data-es="emp" role="tab" aria-selected="true">Employe</button>
+          <button type="button" data-es="dept" role="tab" aria-selected="false">Dept</button>
+        </div>
+        <div id="hrDept" hidden>
+          <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="depQ" placeholder="Cari dept..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="depN"></span><button type="button" class="btn ghost" id="depRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
+          <div class="lnote" id="depInfo" style="margin-bottom:8px"></div>
+          <div class="spk-empty" id="depSt">Memuat data...</div>
+          <div class="table-wrap hidden" id="depW" style="max-height:62vh"><table><thead><tr id="depH"></tr></thead><tbody id="depB"></tbody></table></div>
+        </div>
+        <div id="hrEmpMain">
         <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="empQ" data-draft="empQ" placeholder="Cari karyawan..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="empN"></span><button type="button" class="btn" id="empAdd" hidden style="flex:none;width:auto;min-height:44px;font-size:14px">+ Tambah</button><button type="button" class="btn ghost" id="empRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
         <div class="spk-empty" id="empSt">Memuat data...</div>
         <div class="table-wrap hidden" id="empW" style="max-height:62vh"><table><thead><tr id="empH"></tr></thead><tbody id="empB"></tbody></table></div>
+        </div>
       </div>
       <div id="hrNil" data-hrp="nil" hidden>
         <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="nilQ" placeholder="Cari penilaian..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><select id="nilBln" aria-label="Bulan" style="flex:none;width:auto;min-height:44px"></select><select id="nilThn" aria-label="Tahun" style="flex:none;width:auto;min-height:44px"></select><span id="nilN"></span><button type="button" class="btn ghost" id="nilRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
@@ -1576,10 +1591,21 @@
     $('#' + p + 'St').hidden = !!body.length; $('#' + p + 'St').textContent = shownAll || total ? 'Tidak ada data yang cocok.' : (p === 'nil' ? 'Belum ada penilaian untuk periode ini.' : 'Sheet ' + T.sheet + ' masih kosong atau belum ada data untuk grup Anda.');
     if (p === 'nil' && !total && T.rows.length) $('#nilSt').textContent = 'Belum ada penilaian pada ' + (T.sel.m ? BLN[T.sel.m - 1] + ' ' : 'tahun ') + T.sel.y + '.';
   }
+  function tglVal(v) {   // 20/12/2026, 2026-12-20, 20-Des-2026, 20 Desember 2026 -> angka yyyymmdd (0 bila tak terbaca)
+    v = String(v || '').trim().toLowerCase(); var m;
+    if ((m = v.match(/^(\d{4})\D(\d{1,2})\D(\d{1,2})/))) return +m[1] * 10000 + +m[2] * 100 + +m[3];
+    if ((m = v.match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})/))) return +m[3] * 10000 + +m[2] * 100 + +m[1];
+    if ((m = v.match(/^(\d{1,2})\s*[-\/ ]?\s*([a-z]{3,})\D*(\d{4})/))) { var b = BLN_EN[m[2].slice(0, 3)]; if (b) return +m[3] * 10000 + b * 100 + +m[1]; }
+    return 0;
+  }
+  function absSort(T) {   // tanggal terbaru di atas; urutan sheet dipertahankan untuk tanggal yang sama
+    var it = tIdx(T, /^tanggal/); if (it < 0) return;
+    T.rows = T.rows.map(function (r, i) { return { r: r, i: i, d: tglVal(r[it]) }; }).sort(function (a, b) { return (b.d - a.d) || (a.i - b.i); }).map(function (o) { return o.r; });
+  }
   function tblLoad(p, force) {
     var T = TBL[p]; if (!SPK.token || T.busy || (T.loaded && !force)) return;
     T.busy = true; $('#' + p + 'St').hidden = false; $('#' + p + 'St').textContent = 'Memuat data...'; $('#' + p + 'W').classList.add('hidden');
-    gs('spkTabel', SPK.token, T.sheet).then(function (r) { T.h = r.headers || []; T.rows = r.rows || []; T.admin = !!r.admin; T.tambah = r.tambah || 0; T.sel = null; T.loaded = true; tblDraw(p); })
+    gs('spkTabel', SPK.token, T.sheet).then(function (r) { T.h = r.headers || []; T.rows = r.rows || []; T.admin = !!r.admin; T.tambah = r.tambah || 0; T.sel = null; T.loaded = true; if (p === 'abs') absSort(T); tblDraw(p); })
       .catch(function (e) { if (!spkExpired(e)) { $('#' + p + 'St').hidden = false; $('#' + p + 'St').textContent = 'Gagal memuat: ' + errMsg(e); } })
       .then(function () { T.busy = false; });
   }
@@ -1601,7 +1627,7 @@
     $('#spkApp').classList.toggle('nolog', !on);
     $('#subtitle').textContent = on ? 'SPK · ' + u + (role ? ' (' + role + ')' : '') : 'SPK';
     $$('.tabbar .tab[data-auth]').forEach(function (t) { t.hidden = !on; });
-    if (!on) { spkShowView('login'); EMP.loaded = false; TBL.nil.loaded = false; TBL.abs.loaded = false; if (typeof NL !== 'undefined') NL.form = null; }
+    if (!on) { spkShowView('login'); EMP.loaded = false; DEP.loaded = false; TBL.nil.loaded = false; TBL.abs.loaded = false; if (typeof NL !== 'undefined') NL.form = null; }
     try { if (on) { sessionStorage.setItem('wipyd_spk_user', u); sessionStorage.setItem('wipyd_spk_tok', SPK.token); } else { sessionStorage.removeItem('wipyd_spk_user'); sessionStorage.removeItem('wipyd_spk_tok'); } } catch (e) { /* abaikan */ }
   }
   function spkExpired(e) { var m = errMsg(e); if (/Sesi login habis/.test(m)) { spkSession(''); toast(m, 'warn', 5000); return true; } return false; }
@@ -1679,6 +1705,34 @@
   usersLoad();
 
   /* ---------- HRMS > Employe (sheet "Employe") ---------- */
+  /* Sub tab Dept (di dalam Employe): sheet "Dept" bila sudah ada; sementara menampilkan data Employe */
+  var DEP = { loaded: false, busy: false, h: [], rows: [], sumber: '' };
+  function depDraw() {
+    var q = nq($('#depQ').value.trim()), list = DEP.rows.filter(function (r) { return !q || nq(r.join(' ')).indexOf(q) >= 0; });
+    var ad = EMP.admin, vis = {}; DEP.h.forEach(function (h, i) { vis[i] = ad || DEP.sumber !== 'Employe' || /^(grup|group|no\.?\s?reg|nama|jab|jabatan)$/i.test(String(h).trim()); });
+    $('#depN').textContent = list.length + ' dari ' + DEP.rows.length + ' baris';
+    $('#depInfo').textContent = DEP.sumber === 'Employe' ? 'Database Dept belum dibuat (sheet "Dept"). Sementara menampilkan data Employe.' : 'Sumber: sheet ' + DEP.sumber + '.';
+    $('#depH').innerHTML = DEP.h.map(function (h, i) { return vis[i] ? '<th>' + esc(h) + '</th>' : ''; }).join('');
+    $('#depB').innerHTML = list.slice(0, TBL_MAX).map(function (r) { return '<tr>' + r.map(function (v, i) { return vis[i] ? '<td>' + esc(v) + '</td>' : ''; }).join('') + '</tr>'; }).join('');
+    $('#depW').classList.toggle('hidden', !list.length);
+    $('#depSt').hidden = !!list.length; $('#depSt').textContent = DEP.rows.length ? 'Tidak ada data yang cocok.' : 'Belum ada data.';
+  }
+  function depLoad(force) {
+    if (!SPK.token || DEP.busy || (DEP.loaded && !force)) return;
+    DEP.busy = true; $('#depSt').hidden = false; $('#depSt').textContent = 'Memuat data...'; $('#depW').classList.add('hidden');
+    empLoad(false).then(function () { return gs('spkDept', SPK.token); }).then(function (r) { DEP.h = r.headers || []; DEP.rows = r.rows || []; DEP.sumber = r.sumber || 'Employe'; DEP.loaded = true; depDraw(); })
+      .catch(function (e) { if (!spkExpired(e)) { $('#depSt').hidden = false; $('#depSt').textContent = 'Gagal memuat: ' + errMsg(e); } })
+      .then(function () { DEP.busy = false; });
+  }
+  $('#depQ').addEventListener('input', function () { if (DEP.loaded) depDraw(); });
+  $('#depRe').addEventListener('click', function () { depLoad(true); });
+  $('#empSub').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-es]') : null; if (!b) return;
+    var v = b.getAttribute('data-es');
+    $$('#empSub button').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $('#hrEmpMain').hidden = v !== 'emp'; $('#hrDept').hidden = v !== 'dept';
+    if (v === 'dept') depLoad(false);
+  });
   var EMP = { loaded: false, busy: false, h: [], rows: [], nums: [], admin: false };
   var TRU = /^(true|1|ya|y|x|v|yes|✓|✔|☑)$/i;
   function eIdx(re) { for (var i = 0; i < EMP.h.length; i++) if (re.test(String(EMP.h[i]).trim().toLowerCase())) return i; return -1; }
