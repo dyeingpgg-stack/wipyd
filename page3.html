@@ -951,6 +951,14 @@
       <div class="table-wrap hidden" id="wRencana"><table><thead><tr id="hRencana"></tr></thead><tbody id="bRencana"></tbody></table></div>
     </section>
     <section class="view list" id="viewReal" aria-label="Realisasi">
+      <div class="subsw" id="rlSub" role="tablist" aria-label="Sub tab Realisasi" style="max-width:420px">
+        <button type="button" class="on" data-rl="plan" role="tab" aria-selected="true">Realisasi</button>
+        <button type="button" data-rl="today" role="tab" aria-selected="false">Today</button>
+        <button type="button" data-rl="todate" role="tab" aria-selected="false">Todate</button>
+      </div>
+      <div class="lnote" id="rlToday" hidden style="line-height:1.6;padding:18px 4px">Sub tab <b>Today</b> disiapkan. Isi dan fungsinya akan ditambahkan setelah sheet sumbernya tersedia.</div>
+      <div class="lnote" id="rlTodate" hidden style="line-height:1.6;padding:18px 4px">Sub tab <b>Todate</b> disiapkan. Isi dan fungsinya akan ditambahkan setelah sheet sumbernya tersedia.</div>
+      <div id="rlMain">
       <div class="rcbar">
         <div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input class="input" id="qReal" type="search" placeholder="Cari item Realisasi" autocomplete="off" aria-label="Cari Realisasi"></div>
@@ -965,6 +973,7 @@
       <div class="lnote" id="rlInfo" style="line-height:1.5"></div>
       <div class="lnote" id="nReal"></div><div class="lstate" id="sReal"></div>
       <div class="table-wrap hidden" id="wReal"><table><thead><tr id="hReal"></tr></thead><tbody id="bReal"></tbody></table></div>
+      </div>
     </section>
     <section class="view list" id="viewConf" aria-label="Lot Confirmed">
       <div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -1334,7 +1343,10 @@
   function pageSize() { return mqW && mqW.matches ? 100 : 50; }
   var KIM = { bon: null, resep: null, conf: null, open: null, kamus: null, booking: null, mutasi: null, kritikal: null, cek: null, erp: null }, KQ = { lot: '' }, LOTSEL = '';
   var MAXROWS = 300;
-  function key(v) { return String(v || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
+  /* Nama item yang sama tetapi ditulis beda di tiap sumber: pasangan [varian, nama baku]. Tambahkan pasangan baru di sini bila ada. Huruf besar/kecil, spasi dan tanda baca diabaikan. */
+  var ITEM_ALIAS = [['LABS', 'ECONAT LABS'], ['DISPANYL RED WR', 'DISPANYL RED W-R'], ['ERANAFTOL ASG', 'ERANAFTOL AS-G']];
+  var ALIAS_MAP = (function () { var m = {}; ITEM_ALIAS.forEach(function (p) { var c = String(p[1]).replace(/\s+/g, ' ').trim().toUpperCase(); m[String(p[0]).toUpperCase().replace(/[^A-Z0-9]/g, '')] = c; m[String(p[1]).toUpperCase().replace(/[^A-Z0-9]/g, '')] = c; }); return m; })();
+  function key(v) { var s = String(v || '').replace(/\s+/g, ' ').trim().toUpperCase(); return ALIAS_MAP[s.replace(/[^A-Z0-9]/g, '')] || s; }
   var LABEL = {
     resep: ['KIKC', 'NO DBB', 'KODE RESEP', 'KODE BRG', 'NAMA KIMIA', 'GRAM'],
     conf: ['KIKC', 'RECIPE', 'NO DBB', 'STATUS', 'TANGGAL WOD'],
@@ -2326,6 +2338,12 @@
       showView('ikm');
     });
   })();
+  $('#rlSub').addEventListener('click', function (e) {   // sub tab di dalam Realisasi: Realisasi (Plan) / Today / Todate
+    var b = e.target.closest ? e.target.closest('[data-rl]') : null; if (!b) return;
+    var v = b.getAttribute('data-rl');
+    $$('#rlSub button').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $('#rlMain').hidden = v !== 'plan'; $('#rlToday').hidden = v !== 'today'; $('#rlTodate').hidden = v !== 'todate';
+  });
   var VIEWS = { kalk: 'Kalk', ika: 'IkA', ikm: 'IkM', lot: 'Lot', resep: 'Resep', conf: 'Conf', open: 'Open', fin: 'Fin', kamus: 'Kamus', booking: 'Booking', rencana: 'Rencana', real: 'Real', mutasi: 'Mutasi', kritikal: 'Kritikal', cek: 'Cek' }, curView = 'booking';
   /* Tab bawah = 4 kelompok; tiap kelompok punya sub tab (Stok: Booking/Rencana/Kritikal, Lot & Bon: Confirmed/Opened/Multi-Bon, Resep: Per Item/Per Lot) */
   var GROUPS = {

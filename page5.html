@@ -1507,7 +1507,7 @@
     T.years = []; keys.forEach(function (k) { var y = Math.floor(k / 100); if (T.years.indexOf(y) < 0) T.years.push(y); });
     var now = new Date(), py = now.getFullYear(), pm = now.getMonth();   // bulan kemarin
     if (pm === 0) { pm = 12; py--; }
-    var want = py * 100 + pm, pick = per[want] ? want : (keys[0] || want);
+    var want = py * 100 + pm, pick = keys[0] || want;   // default: bulan terbaru yang ada datanya
     if (force || !T.sel) T.sel = { y: Math.floor(pick / 100), m: pick % 100 };
     if (T.years.indexOf(T.sel.y) < 0) T.years.unshift(T.sel.y);
     $('#nilThn').innerHTML = T.years.map(function (y) { return '<option value="' + y + '"' + (y === T.sel.y ? ' selected' : '') + '>' + y + '</option>'; }).join('');
