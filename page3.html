@@ -1199,8 +1199,6 @@
     <button type="button" class="tab" data-grp="lot" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Lot &amp; Bon</button>
     <button type="button" class="tab" data-grp="resep" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>Resep</button>
     <button type="button" class="tab" data-grp="mutasi" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 18V9M10 18V5M16 18v-7M22 18H2"/></svg>Mutasi</button>
-    <button type="button" class="tab" data-grp="ik" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>Input Kimia</button>
-    <button type="button" class="tab" data-grp="kalk" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/></svg>Kalkulator</button>
     <!-- Tab Kamus disembunyikan (section viewKamus tetap ada). -->
   </nav>
 
@@ -1469,7 +1467,18 @@
   /* ---------- Kritikal: chip filter, scorecard, urut DoH terkecil, saran order, loncat ke Booking / Lot Confirmed, penanda status naik ---------- */
   var KR = { chip: 'all', sort: 'booking', target: parseInt(lsGet('wipyd_krtarget'), 10) || 30, base: null, hasBase: false };
   var KRNAMES = { BOOKING: /^BOOKING KIMIA DI ERP/i, AFS: /^STOK GKD DIKURANGI BOOKING/i };
-  function krFmt(x) { try { return x.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } catch (e) { return fmtId(x, 2); } }
+  function krFmt(x) { try { return x.toLocaleString('id-ID', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); } catch (e) { return fmtId(x, 3); } }
+  function nfCell(k, i, c, p) {   // Booking: gram/kg/ERP 3 desimal, bon & lot bulat; Mutasi: stok awal..akhir 3 desimal
+    var f;
+    if (k === 'booking') { var H = KIM.booking && KIM.booking.headers || []; var h = String(H[i] || '').toLowerCase(); if (i >= H.length) f = numFmtCell(c, 3); else if (/^booking( \(kg\))?$/.test(h)) f = numFmtCell(c, 3); else if (/^(lot|jumlah lot)$/.test(h)) f = numFmtCell(c, 0); }
+    else if (k === 'mutasi' && i >= 6 && i <= 10) f = numFmtCell(String(c).replace(/\./g, '').replace(',', '.').replace('.', ','), 3);
+    return f || c;
+  }
+  function numFmtCell(c, dec) {   // teks angka dari sheet (koma desimal / titik ribuan) -> pemisah ribuan + desimal tetap; bukan angka -> apa adanya
+    var t = String(c === undefined || c === null ? '' : c).trim(); if (!t || !/^-?[\d.,\s]+$/.test(t) || !/\d/.test(t)) return null;
+    var n = krNum(t); if (isNaN(n)) return null;
+    try { return n.toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec }); } catch (e) { return null; }
+  }
   function krNum(s) { var n = parseFloat(String(s === undefined || s === null ? '' : s).replace(/[^\d.,\-]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? NaN : n; }
   function krLevel(st, ind) {   // 3 order, 2 booking meningkat, 1 waspada, 0 aman
     var a = String(st || '').toUpperCase(), b = String(ind || '').toUpperCase();
@@ -1634,12 +1643,12 @@
         if (i === 0) cls.push('l-s', 'l-s0', 'l-last');
         if (num(i)) cls.push('r');
         if (i === iSt || i === iInd) { var t = String(c).toUpperCase(); if (/WASPADA|ORDER/.test(t)) cls.push('kr-yel'); else if (/BOOKING/.test(t)) cls.push('kr-red'); else if (/AMAN/.test(t)) cls.push('kr-grn'); }
-        var inner = i === 0 ? (o.tot ? esc(c) : '<span class="krname" data-krgo="booking" title="Buka di tab Booking">' + esc(c) + '</span><span class="krlot" data-krgo="conf" title="Buka di tab Lot Confirmed">Lot</span>' + (o.up ? '<span class="krup" title="Status naik sejak terakhir dibuka">&#9650; naik</span>' : '')) : (c ? esc(c) : '<span class="dim">-</span>');
+        var inner = i === 0 ? (o.tot ? esc(c) : '<span class="krname" data-krgo="booking" title="Buka di tab Booking">' + esc(c) + '</span><span class="krlot" data-krgo="conf" title="Buka di tab Lot Confirmed">Lot</span>' + (o.up ? '<span class="krup" title="Status naik sejak terakhir dibuka">&#9650; naik</span>' : '')) : (c ? esc((num(i) && i !== iSt && i !== iInd && numFmtCell(c, 3)) || c) : '<span class="dim">-</span>');
         var oi = ori(i), isCut = oi >= 0 && o.r.cc && o.r.cc[oi];
         if (isCut) cls.push('kr-cut');
         if (i === ins && !o.tot) cls.push('erpc');
         return '<td' + (cls.length ? ' class="' + cls.join(' ') + '"' : '') + (i === 0 && !o.tot ? ' data-krname="' + esc(c) + '"' : '') + (i === ins && !o.tot ? ' data-erp="' + esc(o.nm) + '"' : '') + (isCut ? ' title="Dipotong realisasi ' + krFmt(o.r.cut) + ' kg: kimia lot Plan yang sudah terinput di WIP"' : '') + '>' + inner + '</td>';
-      }).join('') + '<td class="r' + (o.saran > 0 ? ' kr-yel' : '') + '">' + (isNaN(o.saran) ? '<span class="dim">-</span>' : o.saran > 0 ? fmtId(o.saran, 2) : '0') + '</td></tr>';
+      }).join('') + '<td class="r' + (o.saran > 0 ? ' kr-yel' : '') + '">' + (isNaN(o.saran) ? '<span class="dim">-</span>' : o.saran > 0 ? krFmt(o.saran) : '0') + '</td></tr>';
     }).join('');
     var nShown = rows.length - (rows.length && rows[0].tot ? 1 : 0);
     $('#n' + 'Kritikal').textContent = nShown + ' dari ' + all.length + ' item' + (d.info ? ' · ' + d.info : '') + ' · saran order untuk target ' + KR.target + ' hari' + (dep ? ' · Rencana = seluruh kimia Plan (' + (dep.lotsRem + dep.lotsIn) + ' lot); ' + (d.booked ? 'KG, Booking, Realisasi, AFS, Stok GKI dan Sisa Stok dari sheet Booked' : 'Realisasi = ' + dep.lotsIn + ' lot Plan sudah di WIP, kimianya memotong KG dan BOOKING (sel kuning)') : KR.depErr ? ' · Rencana gagal dimuat: ' + KR.depErr : ' · memuat Rencana...') + (ERPST.err ? ' · Booking ERP gagal dimuat: ' + ERPST.err : erpOk ? ' · Booking ERP: ' + nErp + ' item cocok di StockBalance' + (KIM.erp.hdr ? ' (kolom "' + KIM.erp.hdr + '")' : '') : '');
@@ -1744,7 +1753,7 @@
         });
         var gsum = rows.reduce(function (t, r) { return t + numId(r[ib]); }, 0);
         $('#scBooking').hidden = false;
-        $('#scGramBk').textContent = fmtId(gsum, 2); $('#scKgBk').textContent = fmtId(gsum / 1000, 3);
+        $('#scGramBk').textContent = krFmt(gsum); $('#scKgBk').textContent = krFmt(gsum / 1000);
         if (KIM.conf) {   // lot dan bon Confirmed (dari WODMETA): KIKC unik dan NO DBB unik
           var lkS = {}, bnS = {};
           var bkInfo = null;
@@ -1782,7 +1791,7 @@
       }
     }
     $('#b' + id).innerHTML = rows.slice(from, to).map(function (r, n0) { var n = from + n0;
-      return '<tr>' + (virt ? '<td' + (k === 'mutasi' ? '' : ' class="l-s l-s0 l-last"') + '>' + (n + 1) + '</td>' : '') + cols.map(function (i, p) { var c = i >= 0 ? (r[i] || '') : ''; return '<td' + (k === 'mutasi' ? (p === 2 ? ' class="l-s l-s0 l-last"' : '') : (!virt && p === 0 ? ' class="l-s l-s0 l-last"' : (k === 'booking' && i === ier ? ' class="erpc" data-erp="' + esc(key(r[it])) + '" title="Klik: rincian baris StockBalance"' : ''))) + '>' + (c ? esc(c) : '<span class="dim">-</span>') + '</td>'; }).join('') + '</tr>';
+      return '<tr>' + (virt ? '<td' + (k === 'mutasi' ? '' : ' class="l-s l-s0 l-last"') + '>' + (n + 1) + '</td>' : '') + cols.map(function (i, p) { var c = i >= 0 ? (r[i] || '') : ''; return '<td' + (k === 'mutasi' ? (p === 2 ? ' class="l-s l-s0 l-last"' : '') : (!virt && p === 0 ? ' class="l-s l-s0 l-last"' : (k === 'booking' && i === ier ? ' class="erpc" data-erp="' + esc(key(r[it])) + '" title="Klik: rincian baris StockBalance"' : ''))) + '>' + (c ? esc(nfCell(k, i, c, p)) : '<span class="dim">-</span>') + '</td>'; }).join('') + '</tr>';
     }).join('');
     if (k === 'booking') {   // sel Booking yang dipotong realisasi diberi warna + keterangan
       rows.slice(from, to).forEach(function (r, n0) {
@@ -1792,7 +1801,7 @@
       });
     }
     if (k === 'mutasi') {   // scorecard dan resume per JENIS (baris yang tampil: periode + pencarian)
-      var pn = function (v) { return parseFloat(String(v).replace(/\./g, '').replace(',', '.')) || 0; }, fm = function (x) { return fmtId(x, 2).replace(/,00$/, ''); };
+      var pn = function (v) { return parseFloat(String(v).replace(/\./g, '').replace(',', '.')) || 0; }, fm = function (x) { return krFmt(x); };
       var sumT = [0, 0, 0, 0, 0], byJ = {}, jOrd = [];
       rows.forEach(function (r) {
         var j = String(r[4] || '').trim() || '(tanpa jenis)';
@@ -1807,7 +1816,7 @@
     if (k === 'mutasi' && rows.length) {   // GRAND TOTAL semua baris yang tampil (periode + pencarian)
       var tt = [0, 0, 0, 0, 0];
       rows.forEach(function (r) { for (var z = 0; z < 5; z++) tt[z] += parseFloat(String(r[6 + z]).replace(/\./g, '').replace(',', '.')) || 0; });
-      $('#b' + id).insertAdjacentHTML('beforeend', '<tr class="mgt"><td></td><td></td><td></td><td>GRAND TOTAL \u00b7 ' + fmtId(rows.length, 0) + ' ITEM</td><td></td><td></td>' + tt.map(function (x) { return '<td>' + fmtId(x, 2).replace(/,00$/, '') + '</td>'; }).join('') + '</tr>');
+      $('#b' + id).insertAdjacentHTML('beforeend', '<tr class="mgt"><td></td><td></td><td></td><td>GRAND TOTAL \u00b7 ' + fmtId(rows.length, 0) + ' ITEM</td><td></td><td></td>' + tt.map(function (x) { return '<td>' + krFmt(x) + '</td>'; }).join('') + '</tr>');
     }
     $('#n' + id).textContent = (q ? rows.length + ' dari ' + d.rows.length : rows.length) + ' baris' + (!PAGED[k] && rows.length > MAXROWS ? ' (menampilkan ' + MAXROWS + ' pertama, persempit pencarian)' : '') + (hidden ? ' · ' + hidden + ' item tanpa booking disembunyikan' : '') + (k === 'booking' && d.syncAt ? ' · sinkron terakhir ' + d.syncAt : '');
     if (k === 'kritikal') {
@@ -2350,9 +2359,7 @@
     stok: { last: 'booking', subs: [['booking', 'Booking'], ['rencana', 'Rencana'], ['real', 'Realisasi'], ['kritikal', 'Kritikal']] },
     lot: { last: 'conf', subs: [['conf', 'Confirmed'], ['open', 'Opened'], ['fin', 'Finish'], ['cek', 'Multi-Bon']] },
     resep: { last: 'resep', subs: [['resep', 'Per Item'], ['lot', 'Per Lot']] },
-    mutasi: { last: 'mutasi', subs: [['mutasi', 'Mutasi']] },
-    ik: { last: 'ika', subs: [['ika', 'Aktif'], ['ikm', 'Manual']] },
-    kalk: { last: 'kalk', subs: [['kalk', 'Kalkulator']] }
+    mutasi: { last: 'mutasi', subs: [['mutasi', 'Mutasi']] }
   };
   function grpOfView(name) { var r = ''; Object.keys(GROUPS).forEach(function (g) { GROUPS[g].subs.forEach(function (x) { if (x[0] === name) r = g; }); }); return r; }
   /* ---------- Kunci Input Kimia (sandi; kunci di sisi aplikasi, diingat 8 jam di perangkat ini) ---------- */

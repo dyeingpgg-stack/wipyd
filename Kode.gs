@@ -4280,8 +4280,9 @@ const SPK_SESI_DETIK = 21600;   // sesi login 6 jam
 function spkSheet_(name) {
   const ss = SpreadsheetApp.openById(SPK_SS_ID);
   const want = String(name).toLowerCase();
-  const sh = ss.getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === want; })[0];
-  if (!sh) throw new Error('Sheet "' + name + '" tidak ditemukan di spreadsheet SPK.');
+  const cari = function (w) { return ss.getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === w; })[0]; };
+  const sh = (want === 'employe' && cari('employee')) || cari(want);   // data karyawan dibaca dari sheet "Employee"; sheet lama "Employe" hanya cadangan
+  if (!sh) throw new Error('Sheet "' + (want === 'employe' ? 'Employee' : name) + '" tidak ditemukan di spreadsheet SPK.');
   return sh;
 }
 function spkNorm_(v) { return str_(v).replace(/\s+/g, ' ').trim().toLowerCase(); }
@@ -4349,7 +4350,7 @@ function spkEmpSheet_() {
 // Daftar karyawan menurut role akun. Non-admin: hanya role sendiri dan TANPA karyawan Non Aktif. Admin: semua (dengan tanda Non Aktif).
 function spkEmpRows_(ses, E, hanyaAktif) {
   const out = [];
-  if (!ses.admin && E.iR < 0) throw new Error('Kolom Role tidak ditemukan di sheet Employe, jadi data tidak bisa dibatasi per role.');
+  if (!ses.admin && E.iR < 0) throw new Error('Kolom Role tidak ditemukan di sheet Employee, jadi data tidak bisa dibatasi per role.');
   for (let r = 1; r < E.v.length; r++) {
     const row = E.v[r].slice(0, E.n);
     if (!row.some(function (c) { return str_(c).trim(); })) continue;
@@ -4364,22 +4365,28 @@ function spkEmpRows_(ses, E, hanyaAktif) {
   }
   return out;
 }
-// Sub tab Dept: sheet "Dept" bila sudah dibuat (non-admin hanya baris karyawan role-nya bila ada kolom NO.REG); belum ada sheet -> data Employe seperti sekarang.
+// Sub tab Employee Data: sheet "Employee Data" (non-admin hanya baris karyawan role-nya bila ada kolom NO.REG); belum ada sheet -> data Employee seperti sekarang.
 function spkDept(token) {
   const ses = spkCek_(token);
   if (!ses.key) throw new Error('Role akun ini kosong di sheet "User". Hubungi admin.');
   const ss = SpreadsheetApp.openById(SPK_SS_ID);
-  const sh = ss.getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === 'dept'; })[0];
-  if (!sh || sh.getLastRow() < 1) { const e = spkEmploye(token); e.sumber = 'Employe'; return e; }
-  const v = sh.getDataRange().getDisplayValues();
-  let n = v[0].length; while (n > 0 && !str_(v[0][n - 1]).trim()) n--;
-  const hn = v[0].slice(0, n).map(spkNorm_), headers = v[0].slice(0, n).map(function (x) { return str_(x).trim(); });
-  let rows = v.slice(1).map(function (r) { return r.slice(0, n); }).filter(function (r) { return r.some(function (c) { return str_(c).trim(); }); });
+  const sh = ss.getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === 'employee data'; })[0];
+  if (!sh || sh.getLastRow() < 1) { const e = spkEmploye(token); e.sumber = 'Employee'; return e; }
+  // Hanya kolom A sampai J. Baris judul laporan (mis. "Report Employee Details") dilewati:
+  // baris header = baris pertama yang terisi minimal 3 sel di kolom A-J.
+  const lr = sh.getLastRow(), N = 10;
+  const v = sh.getRange(1, 1, lr, N).getDisplayValues();
+  let h0 = 0;
+  for (let i = 0; i < Math.min(v.length, 30); i++) { if (v[i].filter(function (c) { return str_(c).trim(); }).length >= 3) { h0 = i; break; } }
+  let n = N; while (n > 0 && !str_(v[h0][n - 1]).trim()) n--;
+  if (n < 1) n = N;
+  const hn = v[h0].slice(0, n).map(spkNorm_), headers = v[h0].slice(0, n).map(function (x) { return str_(x).trim(); });
+  let rows = v.slice(h0 + 1).map(function (r) { return r.slice(0, n); }).filter(function (r) { return r.some(function (c) { return str_(c).trim(); }); });
   if (!ses.admin) {
     const iReg = hn.findIndex(function (x) { return /^no\.?\s?reg$/.test(x); });
     if (iReg >= 0) { const ok = {}; spkNilaiEmp_(ses.key).forEach(function (e) { ok[spkReg_(e.noReg)] = 1; }); rows = rows.filter(function (r) { return ok[spkReg_(r[iReg])]; }); }
   }
-  return { headers: headers, rows: rows, sumber: 'Dept', admin: !!ses.admin };
+  return { headers: headers, rows: rows, sumber: 'Employee Data', admin: !!ses.admin };
 }
 function spkEmploye(token) {
   const ses = spkCek_(token);
@@ -4427,7 +4434,7 @@ function spkEmpAdd(token, obj) {
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     const E = spkEmpSheet_();
-    if (!E.n) throw new Error('Sheet Employe belum punya judul kolom.');
+    if (!E.n) throw new Error('Sheet Employee belum punya judul kolom.');
     obj = obj || {};
     const nm = Object.keys(obj).filter(function (h) { return spkNorm_(h) === 'nama'; })[0];
     if (!nm || !spkNorm_(obj[nm])) throw new Error('Nama karyawan wajib diisi.');
@@ -4512,7 +4519,7 @@ function spkGrupKss_(v) { const m = spkKey_(v).replace(/^kss/, ''); return /^[ab
 function spkNilaiEmp_(roleKey) {
   const E = spkEmpSheet_(), out = [];
   if (!E.n) return out;
-  if (E.iR < 0) throw new Error('Kolom Role tidak ditemukan di sheet Employe.');
+  if (E.iR < 0) throw new Error('Kolom Role tidak ditemukan di sheet Employee.');
   const iNama = E.hn.indexOf('nama'), iJab = E.hn.findIndex(function (x) { return /^jab/.test(x); });
   const letter = /^kss[abc]$/.test(roleKey) ? roleKey.slice(3).toUpperCase() : '';   // Kss grup: ikut menilai operator MTC yang tergabung di grupnya
   for (let r = 1; r < E.v.length; r++) {

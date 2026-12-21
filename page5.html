@@ -1075,17 +1075,17 @@
     </div></section>
     <section class="view list" id="viewHr" aria-label="HRMS"><div class="spk">
       <div class="spk-sub" role="tablist" aria-label="Sub tab HRMS">
-        <button type="button" class="on" data-hr="emp" role="tab" aria-selected="true">Employe</button>
+        <button type="button" class="on" data-hr="emp" role="tab" aria-selected="true">Database</button>
         <button type="button" data-hr="nil" role="tab" aria-selected="false">Penilaian</button>
         <button type="button" data-hr="abs" role="tab" aria-selected="false">Absensi</button>
       </div>
       <div id="hrEmp" data-hrp="emp">
-        <div class="spk-sub2" id="empSub" role="tablist" aria-label="Sub tab Employe" style="margin-bottom:10px">
-          <button type="button" class="on" data-es="emp" role="tab" aria-selected="true">Employe</button>
-          <button type="button" data-es="dept" role="tab" aria-selected="false">Dept</button>
+        <div class="spk-sub2" id="empSub" role="tablist" aria-label="Sub tab Database" style="margin-bottom:10px">
+          <button type="button" class="on" data-es="emp" role="tab" aria-selected="true">Employee</button>
+          <button type="button" data-es="dept" role="tab" aria-selected="false">Employee Data</button>
         </div>
         <div id="hrDept" hidden>
-          <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="depQ" placeholder="Cari dept..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="depN"></span><button type="button" class="btn ghost" id="depRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
+          <div class="spk-bar" style="margin-bottom:10px"><input type="text" id="depQ" placeholder="Cari employee data..." spellcheck="false" style="flex:1 1 200px;width:auto;max-width:360px"><span id="depN"></span><button type="button" class="btn ghost" id="depRe" style="flex:none;width:auto;min-height:44px;font-size:14px">Muat ulang</button></div>
           <div class="lnote" id="depInfo" style="margin-bottom:8px"></div>
           <div class="spk-empty" id="depSt">Memuat data...</div>
           <div class="table-wrap hidden" id="depW" style="max-height:62vh"><table><thead><tr id="depH"></tr></thead><tbody id="depB"></tbody></table></div>
@@ -1340,7 +1340,7 @@
     if (f.admin) { $('#nlAs').innerHTML = f.roles.map(function (r) { return '<option value="' + esc(r) + '"' + (r === f.role ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join(''); }
     var cl = $('#nlClosed'); cl.hidden = f.canEdit; if (!f.canEdit) cl.textContent = 'Input ditutup. Penilaian dibuka tanggal 15-25 setiap bulan (hari ini tanggal ' + f.period.day + '). Anda masih bisa melihat nilai yang sudah masuk.';
     $('#nlRev').hidden = true;
-    if (!f.employees.length) { $('#nlForm').hidden = true; $('#nlSt').hidden = false; $('#nlSt').textContent = 'Belum ada karyawan aktif di grup ini (sheet Employe).'; return; }
+    if (!f.employees.length) { $('#nlForm').hidden = true; $('#nlSt').hidden = false; $('#nlSt').textContent = 'Belum ada karyawan aktif di grup ini (sheet Employee).'; return; }
     $('#nlSt').hidden = true; $('#nlForm').hidden = false; nlLockUi();
     nlGo(Math.min(NL.i, nlTotal() - 1));
   }
@@ -1704,14 +1704,14 @@
   $('#spkUser').addEventListener('mousedown', function () { if (!this.options.length || /Gagal/.test(this.options[0].text)) usersLoad(); });
   usersLoad();
 
-  /* ---------- HRMS > Employe (sheet "Employe") ---------- */
-  /* Sub tab Dept (di dalam Employe): sheet "Dept" bila sudah ada; sementara menampilkan data Employe */
+  /* ---------- HRMS > Database > Employee (sheet "Employee") ---------- */
+  /* Sub tab Employee Data (di dalam Database): sheet "Employee Data" */
   var DEP = { loaded: false, busy: false, h: [], rows: [], sumber: '' };
   function depDraw() {
     var q = nq($('#depQ').value.trim()), list = DEP.rows.filter(function (r) { return !q || nq(r.join(' ')).indexOf(q) >= 0; });
-    var ad = EMP.admin, vis = {}; DEP.h.forEach(function (h, i) { vis[i] = ad || DEP.sumber !== 'Employe' || /^(grup|group|no\.?\s?reg|nama|jab|jabatan)$/i.test(String(h).trim()); });
+    var ad = EMP.admin, vis = {}; DEP.h.forEach(function (h, i) { vis[i] = ad || DEP.sumber !== 'Employee' || /^(grup|group|no\.?\s?reg|nama|jab|jabatan)$/i.test(String(h).trim()); });
     $('#depN').textContent = list.length + ' dari ' + DEP.rows.length + ' baris';
-    $('#depInfo').textContent = DEP.sumber === 'Employe' ? 'Database Dept belum dibuat (sheet "Dept"). Sementara menampilkan data Employe.' : 'Sumber: sheet ' + DEP.sumber + '.';
+    $('#depInfo').textContent = DEP.sumber === 'Employee' ? 'Sheet "Employee Data" belum dibuat. Sementara menampilkan data Employee.' : 'Sumber: sheet ' + DEP.sumber + '.';
     $('#depH').innerHTML = DEP.h.map(function (h, i) { return vis[i] ? '<th>' + esc(h) + '</th>' : ''; }).join('');
     $('#depB').innerHTML = list.slice(0, TBL_MAX).map(function (r) { return '<tr>' + r.map(function (v, i) { return vis[i] ? '<td>' + esc(v) + '</td>' : ''; }).join('') + '</tr>'; }).join('');
     $('#depW').classList.toggle('hidden', !list.length);
@@ -1720,7 +1720,7 @@
   function depLoad(force) {
     if (!SPK.token || DEP.busy || (DEP.loaded && !force)) return;
     DEP.busy = true; $('#depSt').hidden = false; $('#depSt').textContent = 'Memuat data...'; $('#depW').classList.add('hidden');
-    empLoad(false).then(function () { return gs('spkDept', SPK.token); }).then(function (r) { DEP.h = r.headers || []; DEP.rows = r.rows || []; DEP.sumber = r.sumber || 'Employe'; DEP.loaded = true; depDraw(); })
+    empLoad(false).then(function () { return gs('spkDept', SPK.token); }).then(function (r) { DEP.h = r.headers || []; DEP.rows = r.rows || []; DEP.sumber = r.sumber || 'Employee'; DEP.loaded = true; depDraw(); })
       .catch(function (e) { if (!spkExpired(e)) { $('#depSt').hidden = false; $('#depSt').textContent = 'Gagal memuat: ' + errMsg(e); } })
       .then(function () { DEP.busy = false; });
   }
@@ -1756,7 +1756,7 @@
       }).join('') + (ad ? '<td class="act"><button type="button" class="eb" data-ed="' + i + '">Edit</button><button type="button" class="eb del" data-dl="' + i + '">Hapus</button></td>' : '') + '</tr>';
     }).join('');
     $('#empW').classList.toggle('hidden', !list.length);
-    $('#empSt').hidden = !!list.length; $('#empSt').textContent = EMP.rows.length ? 'Tidak ada karyawan yang cocok.' : 'Sheet Employe masih kosong.';
+    $('#empSt').hidden = !!list.length; $('#empSt').textContent = EMP.rows.length ? 'Tidak ada karyawan yang cocok.' : 'Sheet Employee masih kosong.';
   }
   function empLoad(force) {
     if (!SPK.token || EMP.busy || (EMP.loaded && !force)) return Promise.resolve();
@@ -1809,7 +1809,7 @@
     if (b.hasAttribute('data-ed')) empForm('edit', +b.getAttribute('data-ed'));
     else if (b.hasAttribute('data-dl')) {
       var i = +b.getAttribute('data-dl'), c = eCols(), nm = EMP.rows[i][eIdx(/^nama$/)] || 'karyawan ini';
-      if (!window.confirm('Hapus ' + nm + ' dari sheet Employe? Tindakan ini tidak bisa dibatalkan.')) return;
+      if (!window.confirm('Hapus ' + nm + ' dari sheet Employee? Tindakan ini tidak bisa dibatalkan.')) return;
       b.disabled = true;
       gs('spkEmpDel', SPK.token, EMP.nums[i], eKey(i)).then(function () { toast('Karyawan dihapus.', 'ok', 2500); return empLoad(true); })
         .catch(function (er) { b.disabled = false; if (!spkExpired(er)) toast(errMsg(er), 'err', 6000); });
