@@ -1754,12 +1754,7 @@
         var gsum = rows.reduce(function (t, r) { return t + numId(r[ib]); }, 0);
         $('#scBooking').hidden = false;
         $('#scGramBk').textContent = krFmt(gsum); $('#scKgBk').textContent = krFmt(gsum / 1000);
-        if (KIM.booking.bookedOn) {   // angka scorecard mengikuti sheet Booked: jumlah dari kolom \u2211 LOT dan \u2211 BON pada baris yang tampil
-          var sLot = 0, sBon = 0;
-          rows.forEach(function (r) { if (ij >= 0) sLot += numId(r[ij]); if (il >= 0) sBon += numId(r[il]); });
-          $('#scLotsBk').textContent = fmtId(sLot, 0); $('#scBonBk').textContent = fmtId(sBon, 0);
-          $('#scInfoBk').textContent = 'total \u2211 LOT per item \u00b7 sheet Booked';
-        } else if (KIM.conf) {   // lot dan bon Confirmed (dari WODMETA): KIKC unik dan NO DBB unik
+        if (KIM.conf) {   // lot dan bon Confirmed (dari WODMETA): KIKC unik dan NO DBB unik
           var lkS = {}, bnS = {};
           var bkInfo = null;
           if (q.length >= 3) {   // sedang mencari item: lot dan bon hanya yang memakai item tsb
