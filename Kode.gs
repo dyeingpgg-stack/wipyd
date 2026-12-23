@@ -3859,7 +3859,7 @@ function kimiaKritikal_() {
   } catch (eM3) { dariMut = []; }
   // Sumber utama angka Kritikal: sheet "Booked" (spreadsheet RESEPDB). KG <- Qoh 1, BOOKING <- Booking, AFS <- AFS 1, STOK GKI <- Stock GKI, SISA STOK <- GKD+GKI, REALISASI <- Realisasi Today.
   // Item yang tidak ada di Booked tetap memakai angka lama. Baris total dihitung ulang dari jumlah item.
-  let booked = null, bookedN = 0, bookedErr = '';
+  let booked = null, bookedN = 0, bookedErr = '', bookedNoCol = [];
   try {
     const sb = SpreadsheetApp.openById(RSP_ID_DB).getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === 'booked'; })[0];
     if (!sb) throw new Error('sheet "Booked" tidak ditemukan');
@@ -3877,13 +3877,21 @@ function kimiaKritikal_() {
       const fi5 = function (re) { return d.headers.findIndex(function (h) { return re.test(h); }); };
       let iBk5 = fi5(/^BOOKING KIMIA DI ERP/i); if (iBk5 < 0) iBk5 = fi5(/^BOOKING$/i);
       const tgt = [[fi5(/^KG$/i), cQ], [iBk5, cB], [fi5(/^STOK GKD DIKURANGI BOOKING/i), cA], [fi5(/^STOK GKI/i), cG], [fi5(/^SISA STOK/i), cS]].filter(function (z) { return z[0] >= 0 && z[1] >= 0; });
-      const totK = sk(d.headers[0]);
+      // Kolom Status Stok, Booking Indikator, DoH GKI dan DoH GKD ikut diambil dari sheet Booked (dicari menurut judul kolom)
+      const hfind = function (re, not) { for (let i = 0; i < bh.length; i++) { if (re.test(bh[i]) && !(not && not.test(bh[i]))) return i; } return -1; };
+      const txt = [[fi5(/^Status Stok/i), hfind(/status/), 'Status Stok'], [fi5(/^Booking Indikator/i), hfind(/indikator/), 'Booking Indikator'],
+        [fi5(/^DoH GKD/i), hfind(/doh.*gkd/), 'DoH GKD'], [fi5(/^DoH \(\+GKI\)/i), hfind(/doh.*(gki|\+)/, /gkd/), 'DoH GKI']];
+      const txtOk = txt.filter(function (z) { return z[0] >= 0 && z[1] >= 0; }), txtNo = txt.filter(function (z) { return z[1] < 0; }).map(function (z) { return z[2]; });
+      bookedNoCol = txtNo;
+      const isDoh = function (z) { return /^DoH/.test(z[2]); };
       booked = {}; const sum = {};
+      const totK = sk(d.headers[0]);
       d.rows.forEach(function (row) {
         const kk = sk(row[0]);
         if (!kk || kk === totK || /^TOTAL/.test(kk)) return;
         const src = map[kk]; if (!src) return;
         tgt.forEach(function (z) { const n = nm(src[z[1]]); if (!isNaN(n)) row[z[0]] = fm(n); });
+        txtOk.forEach(function (z) { const v = src[z[1]]; if (v === '' || v === null || v === undefined) return; if (isDoh(z)) { const n = nm(v); row[z[0]] = isNaN(n) ? String(v) : (Math.round(n * 1000) / 1000).toFixed(3).replace('.', ','); } else row[z[0]] = String(v); });
         const rl = cR >= 0 ? nm(src[cR]) : NaN;
         booked[String(row[0])] = isNaN(rl) ? 0 : rl; bookedN++;
       });
@@ -3902,7 +3910,7 @@ function kimiaKritikal_() {
       if (dOld !== today) { Object.keys(booked).forEach(function (n) { booked[n] = 0; }); realStale = dOld.split('-').reverse().join('/'); }
     } catch (eRs) { /* tanpa pengecekan hari */ }
   }
-  const ket = [gandaN ? gandaN + ' baris ganda digabung' : '', bookedN ? 'angka dari sheet Booked (' + bookedN + ' item)' + (realStale ? ' · Realisasi 0: data Realisasi Today belum diperbarui hari ini (terakhir ' + realStale + ')' : '') : (bookedErr ? 'sheet Booked tidak terbaca: ' + bookedErr : ''), bkIsi ? bkIsi + ' booking diisi dari tab Booking' : ''].filter(function (x) { return x; }).join(' \u00b7 ');
+  const ket = [gandaN ? gandaN + ' baris ganda digabung' : '', (bookedN && bookedNoCol.length) ? 'kolom tidak ditemukan di sheet Booked (angka lama dipakai): ' + bookedNoCol.join(', ') : '', bookedN ? 'angka dari sheet Booked (' + bookedN + ' item)' + (realStale ? ' · Realisasi 0: data Realisasi Today belum diperbarui hari ini (terakhir ' + realStale + ')' : '') : (bookedErr ? 'sheet Booked tidak terbaca: ' + bookedErr : ''), bkIsi ? bkIsi + ' booking diisi dari tab Booking' : ''].filter(function (x) { return x; }).join(' \u00b7 ');
   d.info = d.info + (ket ? (d.info ? ' \u00b7 ' : '') + ket : '');
   const info = d.info + (baru.length ? (d.info ? ' \u00b7 ' : '') + baru.length + ' item baru dari Booking' : '') +
     (dariMut.length ? (d.info || baru.length ? ' \u00b7 ' : '') + dariMut.length + ' item dari Mutasi (belum ada di sheet Kritikal): ' + dariMut.join(', ') : '');
@@ -4272,7 +4280,7 @@ function diagnosaCelup() {
 
 
 // ===== Page 5 SPK: login + data karyawan dari spreadsheet "SPK" =====
-// Sheet "user" = akun login (kolom judul: User / Username dan Password; kolom Nama opsional). Sheet "Employe" = data sub tab Employe.
+// Sheet "user" = akun login (kolom judul: User / Username dan Password; kolom Nama opsional). Sheet "Employee" = data sub tab Employee.
 // User dan password dicocokkan TANPA membedakan huruf besar/kecil. Password tidak pernah dikirim ke aplikasi.
 const SPK_SS_ID = '1ArcRs3cjNV5PX-kdNBixJlgHf3rl_IoUh_d-L4i5p5k';
 const SPK_SESI_DETIK = 21600;   // sesi login 6 jam
@@ -4463,7 +4471,7 @@ function spkEmpTog(token, rowNo, idKey, which, checked) {
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     const E = spkEmpSheet_(); rowNo = spkEmpCek_(E, rowNo, idKey);
-    if (E.iA < 0 || E.iN < 0) throw new Error('Kolom Aktif / Non Aktif tidak ditemukan di sheet Employe.');
+    if (E.iA < 0 || E.iN < 0) throw new Error('Kolom Aktif / Non Aktif tidak ditemukan di sheet Employee.');
     const on = (checked === true || checked === 'true');
     if (which === 'nonaktif') { E.sh.getRange(rowNo, E.iN + 1).setValue(on ? true : ''); E.sh.getRange(rowNo, E.iA + 1).setValue(on ? '' : true); }
     else { E.sh.getRange(rowNo, E.iA + 1).setValue(on ? true : ''); E.sh.getRange(rowNo, E.iN + 1).setValue(on ? '' : true); }   // salah satu selalu menyala
@@ -4484,7 +4492,7 @@ function spkEmpDel(token, rowNo, idKey) {
 // ===== SPK: Input Nilai (Kualitas + Kuantitas, skor 1-5) =====
 // Alur dari aplikasi lama: setiap role menilai karyawan grupnya, hasil disimpan per grup di sheet A, B, C, NS, MTC, LAB, QC.
 // Kolom sheet nilai: TIMESTAMPS | GRUP | NO.REG | NAMA | JAB | KUALITAS | KUANTITAS | SKOR | PERIODE
-// Daftar karyawan TIDAK ada di kode: dibaca dari sheet Employe (kolom Role, Aktif/Non Aktif).
+// Daftar karyawan TIDAK ada di kode: dibaca dari sheet Employee (kolom Role, Aktif/Non Aktif).
 const SPK_BUKA_DARI = 15, SPK_BUKA_SAMPAI = 25;   // jendela input tiap bulan (tanggal). Admin boleh kapan saja.
 const SPK_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const SPK_NILAI_HEAD = ['TIMESTAMPS', 'GRUP', 'NO.REG', 'NAMA', 'JAB', 'KUALITAS', 'KUANTITAS', 'SKOR', 'PERIODE'];
@@ -4514,7 +4522,7 @@ function spkNilaiCols_(headerRow) {   // posisi kolom menurut judul (cadangan: u
   return c;
 }
 // Karyawan Aktif untuk satu role (dari sheet Employe), urut menurut NO / ID UNIK
-// Operator MTC yang ikut Kss grup: kolom "GRUP KSS" di sheet Employe berisi A / B / C (atau "Kss A"). Satu orang tetap satu baris (Role MTC), jadi jumlah karyawan tidak dobel.
+// Operator MTC yang ikut Kss grup: kolom "GRUP KSS" di sheet Employee berisi A / B / C (atau "Kss A"). Satu orang tetap satu baris (Role MTC), jadi jumlah karyawan tidak dobel.
 function spkGrupKss_(v) { const m = spkKey_(v).replace(/^kss/, ''); return /^[abc]$/.test(m) ? m.toUpperCase() : ''; }
 function spkNilaiEmp_(roleKey) {
   const E = spkEmpSheet_(), out = [];
