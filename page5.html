@@ -896,6 +896,18 @@
   #nlRB select.ed:focus{outline:2px solid #5de0ff}#nlRB select.ed option{color:#000;background:#fff}
   .nl-lock{border:1px solid rgba(16,217,154,.45);background:rgba(16,217,154,.1);color:#7ef0b5;border-radius:12px;padding:10px 14px;font-size:13px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .nl-lock .btn{min-height:36px;font-size:13px;padding:0 14px}
+  .nl-izin{border:1px solid rgba(255,196,0,.4);background:rgba(255,196,0,.07);color:#ffd45e;border-radius:12px;padding:10px 14px;font-size:13px;margin-top:8px;display:flex;flex-direction:column;gap:8px}
+  .nl-izin textarea{width:100%;min-height:60px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.18));background:rgba(0,0,0,.25);color:inherit;padding:8px 10px;font:inherit;resize:vertical}
+  .nl-izin .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .nl-izin .btn{min-height:36px;font-size:13px;padding:0 14px}
+  .nl-izin small{opacity:.85}
+  .nl-izinadm{border:1px solid rgba(255,196,0,.5);background:rgba(255,196,0,.08);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:13px;display:flex;flex-direction:column;gap:10px}
+  .nl-izinadm h4{margin:0;font-size:13px;letter-spacing:.04em;color:#ffd45e}
+  .nl-izinadm .it{border-top:1px dashed rgba(255,255,255,.15);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+  .nl-izinadm .it:first-of-type{border-top:0;padding-top:0}
+  .nl-izinadm .btn{min-height:34px;font-size:13px;padding:0 14px}
+  .nl-izinadm .row{display:flex;gap:8px;flex-wrap:wrap}
+  .nl-izinadm .hist{opacity:.75;font-size:12px}
   #nlForm.locked .nl-sc button{opacity:.55;cursor:not-allowed}
   .nl-rem{display:flex;flex-direction:column;gap:10px}.nl-rem>.btn{align-self:flex-start}
   .nl-rembox{border:1px solid rgba(var(--c-rgb),.3);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;background:rgba(var(--c-rgb),.06)}
@@ -1055,7 +1067,9 @@
         </div>
         <div class="spk-empty" id="nlSt">Memuat daftar karyawan...</div>
         <div class="nl-closed" id="nlClosed" hidden></div>
+        <div class="nl-izinadm" id="nlIzinAdm" hidden></div>
         <div class="nl-lock" id="nlLock" hidden><span id="nlLockTx"></span><button type="button" class="btn" id="nlUnlock">Buka kunci untuk koreksi</button></div>
+        <div class="nl-izin" id="nlIzin" hidden></div>
         <div id="nlForm" hidden>
           <div class="nl-card" id="nlWho"></div>
           <div class="nl-q" id="nlQ1"><h3>Kualitas (Nilai 1)</h3><p>Skala penilaian 1 (Kurang) sampai 5 (Istimewa)</p><div class="nl-sc" data-q="1"></div></div>
@@ -1293,10 +1307,60 @@
   }
   function nlLockUi() {
     var b = $('#nlLock'); if (!b) return;
-    b.hidden = !NL.lock; $('#nlLockTx').textContent = 'Nilai periode ' + (NL.form ? NL.form.period.readable : '') + ' sudah terkirim ke spreadsheet. Input dikunci agar tidak salah tekan.';
+    b.hidden = !NL.lock; $('#nlLockTx').textContent = 'Nilai periode ' + (NL.form ? NL.form.period.readable : '') + ' sudah terkirim ke spreadsheet. Input dikunci agar tidak salah tekan.' + (NL.form && !NL.form.admin ? ' Mengubah nilai yang sudah terkirim butuh persetujuan admin.' : '');
+    nlIzinUi();
     $('#nlReset').style.display = NL.lock ? 'none' : '';
     $('#nlForm').classList.toggle('locked', !!NL.lock);
   }
+  /* Izin buka kunci: non-admin wajib mengajukan alasan, admin menyetujui / menolak (satu kali pakai, berlaku 24 jam). Server juga menolak simpan koreksi tanpa izin. */
+  function nlIzinUi() {
+    var box = $('#nlIzin'), btn = $('#nlUnlock'), f = NL.form;
+    if (!box || !btn) return;
+    if (!f || f.admin || !NL.lock) { box.hidden = true; btn.hidden = false; btn.textContent = 'Buka kunci untuk koreksi'; return; }
+    var iz = f.izin || null, st = iz ? iz.status : '';
+    if (st === 'Disetujui') {
+      btn.hidden = false; btn.textContent = 'Buka kunci (disetujui admin)';
+      box.hidden = false; box.innerHTML = '<span>Disetujui oleh <b>' + esc(iz.oleh) + '</b>' + (iz.sampai ? ' \u00b7 berlaku sampai ' + esc(iz.sampai) : '') + '. Izin ini hanya untuk satu kali pengiriman koreksi.</span>';
+      return;
+    }
+    btn.hidden = true; box.hidden = false;
+    if (st === 'Menunggu') {
+      box.innerHTML = '<span>Permintaan buka kunci <b>menunggu persetujuan admin</b> (diajukan ' + esc(iz.diajukan) + ').</span><small>Alasan: ' + esc(iz.alasan) + '</small><div class="row"><button type="button" class="btn" data-izin="cek">Cek status</button></div>';
+      return;
+    }
+    var info = st === 'Ditolak' ? '<span>Permintaan terakhir <b>ditolak</b> oleh ' + esc(iz.oleh) + (iz.catatan ? ': ' + esc(iz.catatan) : '') + '.</span>' : (st === 'Kadaluarsa' ? '<span>Izin sebelumnya sudah kedaluwarsa.</span>' : (st === 'Terpakai' ? '<span>Izin sebelumnya sudah dipakai.</span>' : ''));
+    box.innerHTML = info + '<span>Ajukan buka kunci ke admin. Tulis alasan koreksi:</span><textarea id="nlIzinTx" maxlength="300" placeholder="Contoh: salah input nilai Nilai 2 atas nama ..."></textarea><div class="row"><button type="button" class="btn" data-izin="kirim">Ajukan ke admin</button></div>';
+  }
+  $('#nlIzin').addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-izin]') : null; if (!t) return;
+    if (t.getAttribute('data-izin') === 'cek') { NL.form = null; nlLoad(NL.asRole, true); return; }
+    var tx = ($('#nlIzinTx') || {}).value || '';
+    if (tx.trim().length < 5) { toast('Tulis alasan koreksi (minimal 5 huruf).', 'warn', 4000); return; }
+    t.disabled = true;
+    gs('spkIzinReq', SPK.token, NL.asRole, tx).then(function (r) { NL.form.izin = r; nlIzinUi(); toast('Permintaan terkirim. Tunggu persetujuan admin.', 'ok', 4000); })
+      .catch(function (er) { t.disabled = false; if (!spkExpired(er)) toast(errMsg(er), 'err', 6000); });
+  });
+  function nlIzinAdmLoad() {
+    var box = $('#nlIzinAdm'); if (!box) return;
+    if (!NL.form || !NL.form.admin) { box.hidden = true; return; }
+    gs('spkIzinList', SPK.token).then(function (r) {
+      var w = r.menunggu || [], h = r.terakhir || [];
+      if (!w.length) { box.hidden = true; return; }
+      box.hidden = false;
+      box.innerHTML = '<h4>PERMINTAAN BUKA KUNCI (' + w.length + ' menunggu)</h4>' + w.map(function (x) {
+        return '<div class="it"><div><b>Kss ' + esc(x.grup) + '</b> \u00b7 ' + esc(x.periode) + ' \u00b7 ' + esc(x.pemohon) + ' (' + esc(x.role) + ') \u00b7 ' + esc(x.diajukan) + '</div><div>Alasan: ' + esc(x.alasan) + '</div><div class="row"><button type="button" class="btn" data-iz="1" data-id="' + esc(x.id) + '">Setujui</button><button type="button" class="btn" data-iz="0" data-id="' + esc(x.id) + '">Tolak</button></div></div>';
+      }).join('') + (h.length ? '<div class="hist">Terakhir diproses: ' + h.map(function (x) { return esc(x.grup) + ' ' + esc(x.status) + ' (' + esc(x.diproses) + ')'; }).join(' \u00b7 ') + '</div>' : '');
+    }).catch(function () { box.hidden = true; });
+  }
+  $('#nlIzinAdm').addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-iz]') : null; if (!t) return;
+    var ok = t.getAttribute('data-iz') === '1', id = t.getAttribute('data-id'), cat = '';
+    if (ok) { if (!window.confirm('Setujui? Pemohon bisa membuka kunci dan mengubah nilai yang sudah terkirim (berlaku 24 jam, satu kali pakai). Perubahan dicatat di sheet "Log Koreksi Nilai".')) return; }
+    else { cat = window.prompt('Catatan penolakan (boleh kosong):', '') || ''; }
+    t.disabled = true;
+    gs('spkIzinDecide', SPK.token, id, ok, cat).then(function () { toast(ok ? 'Disetujui.' : 'Ditolak.', 'ok', 3000); nlIzinAdmLoad(); })
+      .catch(function (er) { t.disabled = false; if (!spkExpired(er)) toast(errMsg(er), 'err', 6000); });
+  });
   function nlDone() { return NL.form.employees.filter(function (e) { var s = NL.sc[e.key]; return s && s[0] && s[1]; }).length; }
   /* Nilai pembanding operator MTC: di form Kss grup = nilai UTAMA dari Kss MTC; di form Kss MTC = nilai REKOMENDASI dari Kss grupnya */
   function nlCmpData(f, e) { var c = f.utama ? f.utama[e.key] : f.rek ? f.rek[e.key] : null; return c ? { c: c, utama: !!f.utama } : null; }
@@ -1341,7 +1405,7 @@
     var cl = $('#nlClosed'); cl.hidden = f.canEdit; if (!f.canEdit) cl.textContent = 'Input ditutup. Penilaian dibuka tanggal 15-25 setiap bulan (hari ini tanggal ' + f.period.day + '). Anda masih bisa melihat nilai yang sudah masuk.';
     $('#nlRev').hidden = true;
     if (!f.employees.length) { $('#nlForm').hidden = true; $('#nlSt').hidden = false; $('#nlSt').textContent = 'Belum ada karyawan aktif di grup ini (sheet Employee).'; return; }
-    $('#nlSt').hidden = true; $('#nlForm').hidden = false; nlLockUi();
+    $('#nlSt').hidden = true; $('#nlForm').hidden = false; nlLockUi(); nlIzinAdmLoad();
     nlGo(Math.min(NL.i, nlTotal() - 1));
   }
   function nlLoad(asRole, keepIdx) {
@@ -1467,7 +1531,8 @@
   $('#nlBack').addEventListener('click', function () { $('#nlRev').hidden = true; $('#nlForm').hidden = false; var o = nlDone() === nlTotal() ? -1 : nlFirstOpen(NL.i - 1 < 0 ? nlTotal() - 1 : NL.i - 1); if (o >= 0) nlGo(o); });
   /* Edit langsung di draf koreksi: ubah nilai lewat pilihan di tiap sel, ringkasan & tombol kirim ikut diperbarui */
   $('#nlUnlock').addEventListener('click', function () {
-    if (!window.confirm('Buka kunci? Nilai yang sudah terkirim bisa diubah dan dikirim ulang (menimpa nilai di spreadsheet).')) return;
+    if (NL.form && !NL.form.admin && !(NL.form.izin && NL.form.izin.status === 'Disetujui')) { toast('Buka kunci butuh persetujuan admin. Ajukan dulu.', 'warn', 4000); return; }
+    if (!window.confirm('Buka kunci? Nilai yang sudah terkirim bisa diubah dan dikirim ulang (menimpa nilai di spreadsheet).' + (NL.form && !NL.form.admin ? ' Izin admin hanya berlaku untuk satu kali pengiriman.' : ''))) return;
     NL.unlock = true; NL.lock = false; nlLockUi(); nlDraw(); if (!$('#nlRev').hidden) nlReviewDraw();
   });
   $('#nlRB').addEventListener('click', function (e) {   // ikon pensil: buka / tutup mode edit pada satu baris
@@ -1493,7 +1558,7 @@
       else toast(ok + ' nilai tersimpan ke spreadsheet.', 'ok', 3000);
       if (ok) { var all = dAll(), me = all[dUser()] || {}; delete me[nlDraftKey()]; all[dUser()] = me; lsSet(DKEY, JSON.stringify(all)); }
       if (!bad.length) { NL.form = null; nlLoad(NL.asRole, true); } else { b.disabled = false; }
-    }).catch(function (e) { b.disabled = false; if (!spkExpired(e)) toast(errMsg(e), 'err', 7000); }).then(function () { b.classList.remove('load'); });
+    }).catch(function (e) { b.disabled = false; if (!spkExpired(e)) { toast(errMsg(e), 'err', 8000); if (/persetujuan admin|izin/i.test(errMsg(e))) { NL.form = null; nlLoad(NL.asRole, true); } } }).then(function () { b.classList.remove('load'); });
   });
   /* ---------- HRMS > Penilaian dan Absensi (baca sheet "Penilaian" / "Absensi") ---------- */
   var TBL = { nil: { sheet: 'Penilaian', loaded: false, busy: false, h: [], rows: [] }, abs: { sheet: 'Absensi', loaded: false, busy: false, h: [], rows: [] } };

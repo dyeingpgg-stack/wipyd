@@ -1721,6 +1721,19 @@
       var cl = {}, cb = {};
       rows.forEach(function (r) { if (kc(r[0])) cl[kc(r[0])] = 1; if (kc(r[3])) cb[kc(r[3])] = 1; });
       $('#scLotsCek').textContent = fmtId(Object.keys(cl).length, 0); $('#scBonCek').textContent = fmtId(Object.keys(cb).length, 0);
+      // Kolom BON REFERENSI AWAL: bon yang di-Canceled pada lot (dan recipe) yang sama = bon awal yang digantikan bon baris ini
+      var cnMap = {}, cnLot = {};
+      d.rows.forEach(function (r) {
+        if (stOf(r) !== 'cn' || !kc(r[0]) || !String(r[3]).trim()) return;
+        var a = kc(r[0]) + '|' + kc(r[2]), b = kc(r[0]), bon = String(r[3]).trim();
+        (cnMap[a] = cnMap[a] || {})[bon] = 1; (cnLot[b] = cnLot[b] || {})[bon] = 1;
+      });
+      cols = [0, 1, 2, 3, 4, 5, 6];
+      rows = rows.map(function (r) {
+        var ref = '';
+        if (stOf(r) !== 'cn') { var m = cnMap[kc(r[0]) + '|' + kc(r[2])] || cnLot[kc(r[0])]; if (m) ref = Object.keys(m).filter(function (x) { return x !== String(r[3]).trim(); }).sort().join(', '); }
+        var r2 = r.slice(0, 6); r2[5] = r[5]; r2[6] = ref; return r2;
+      });
     }
     if (k === 'conf' || k === 'open' || k === 'fin') {
       cols = [0, 4, 5, 1, 2, 3].concat(k === 'fin' ? [6] : info ? [6] : []); virt = true;
@@ -1734,6 +1747,7 @@
       if (info) { $('#scGram' + sfx).textContent = fmtId(info.gram, 2); $('#scKg' + sfx).textContent = fmtId(info.gram / 1000, 3); }
     }   // TANGGAL WOD tampil setelah KIKC, sebelum RECIPE
     var heads = null, missingCols = false;   // judul tampil per kolom (khusus Booking)
+    if (k === 'cek') heads = hd.slice(0, 6).concat(['BON REFERENSI AWAL']);
     if (k === 'booking') {   // hanya yang ada Booking, terbesar di atas, nomor urut virtual (kolom No di sheet disembunyikan)
       var fi = function (re) { return hd.findIndex(function (h) { return re.test(h); }); };
       var ib = fi(/^booking$/i), ikg = fi(/^booking \(kg\)$/i), ie = fi(/^kode erp$/i), it = fi(/^item$/i), il = fi(/^lot$/i), ij = fi(/^jumlah lot$/i), iy = fi(/^kode entry$/i), ik = fi(/^kode kimia$/i);

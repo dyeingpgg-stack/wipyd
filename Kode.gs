@@ -184,6 +184,9 @@ const API_FUNCS = {
   spkNilaiForm: function (a) { return spkNilaiForm(a[0], a[1]); },
   spkNilaiStatus: function (a) { return spkNilaiStatus(a[0]); },
   spkNilaiSave: function (a) { return spkNilaiSave(a[0], a[1], a[2]); },
+  spkIzinReq: function (a) { return spkIzinReq(a[0], a[1], a[2]); },
+  spkIzinList: function (a) { return spkIzinList(a[0]); },
+  spkIzinDecide: function (a) { return spkIzinDecide(a[0], a[1], a[2], a[3]); },
   spkEmpAdd: function (a) { return spkEmpAdd(a[0], a[1]); },
   spkEmpUpd: function (a) { return spkEmpUpd(a[0], a[1], a[2], a[3]); },
   spkEmpTog: function (a) { return spkEmpTog(a[0], a[1], a[2], a[3], a[4]); },
@@ -4588,7 +4591,8 @@ function spkNilaiForm(token, asRole) {
   const out = { group: t.sheet, role: ses.admin ? (asRole || 'Kss A') : ses.role, admin: !!ses.admin, roles: roles,
     period: per, prevPeriod: prev.readable, canEdit: per.isOpen || !!ses.admin,
     employees: emp.map(function (e) { return { id: e.id, noReg: e.noReg, nama: e.nama, jab: e.jab, key: spkReg_(e.noReg), mtc: !!e.mtc, gk: e.gk || '' }; }),
-    saved: spkNilaiRead_(t.sheet, per.readable), prev: spkNilaiRead_(t.sheet, prev.readable, true) };
+    saved: spkNilaiRead_(t.sheet, per.readable), prev: spkNilaiRead_(t.sheet, prev.readable, true), izin: null };
+  try { out.izin = spkIzinStatus_(per.readable, t.sheet); } catch (eI) { out.izin = null; }
   // Operator MTC di form Kss grup: tampilkan nilai UTAMA dari Kss MTC (sheet MTC). Di form Kss MTC: tampilkan nilai REKOMENDASI dari Kss grupnya (sheet A/B/C).
   try {
     if (/^kss[abc]$/.test(t.key) && emp.some(function (e) { return e.mtc; })) {
@@ -4622,6 +4626,77 @@ function spkNilaiStatus(token) {
   });
   return { period: per.readable, day: per.day, isOpen: per.isOpen, dari: SPK_BUKA_DARI, sampai: SPK_BUKA_SAMPAI, groups: groups };
 }
+// ===== Izin koreksi nilai: nilai yang sudah terkirim hanya bisa diubah oleh non-admin bila admin menyetujui (sheet "Izin Koreksi"), setiap perubahan dicatat di "Log Koreksi Nilai" =====
+const SPK_IZIN_HEAD = ['ID', 'TIMESTAMP', 'PERIODE', 'GRUP', 'PEMOHON', 'ROLE', 'ALASAN', 'STATUS', 'DIPROSES OLEH', 'TGL PROSES', 'CATATAN ADMIN', 'BERLAKU SAMPAI'];
+const SPK_LOG_HEAD = ['TIMESTAMP', 'PERIODE', 'GRUP', 'NO.REG', 'NAMA', 'KUALITAS LAMA', 'KUANTITAS LAMA', 'KUALITAS BARU', 'KUANTITAS BARU', 'DIUBAH OLEH', 'DISETUJUI OLEH', 'ID IZIN'];
+const SPK_IZIN_JAM = 24;   // izin berlaku sekian jam sejak disetujui, dan hanya SATU KALI pakai (otomatis "Terpakai" setelah koreksi tersimpan)
+function spkEnsure_(name, head) {
+  const ss = SpreadsheetApp.openById(SPK_SS_ID), want = String(name).toLowerCase();
+  let sh = ss.getSheets().filter(function (x) { return x.getName().trim().toLowerCase() === want; })[0];
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); }
+  if (sh.getLastRow() === 0) { sh.appendRow(head); sh.setFrozenRows(1); }
+  return sh;
+}
+function spkIzinRows_() {
+  const sh = spkEnsure_('Izin Koreksi', SPK_IZIN_HEAD), v = sh.getDataRange().getValues(), rows = [];
+  const dt = function (x) { return x instanceof Date ? x : null; };
+  for (let r = 1; r < v.length; r++) {
+    if (!str_(v[r][0]).trim()) continue;
+    rows.push({ row: r + 1, id: str_(v[r][0]), ts: dt(v[r][1]), periode: str_(v[r][2]).trim(), grup: str_(v[r][3]).trim(), pemohon: str_(v[r][4]), role: str_(v[r][5]), alasan: str_(v[r][6]), status: str_(v[r][7]).trim(), oleh: str_(v[r][8]), proses: dt(v[r][9]), catatan: str_(v[r][10]), sampai: dt(v[r][11]) });
+  }
+  return { sh: sh, rows: rows };
+}
+function spkIzinFmt_(d) { return d ? Utilities.formatDate(d, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm') : ''; }
+function spkIzinOut_(x) { return x ? { id: x.id, status: x.status, alasan: x.alasan, pemohon: x.pemohon, grup: x.grup, periode: x.periode, role: x.role, oleh: x.oleh, catatan: x.catatan, sampai: spkIzinFmt_(x.sampai), diajukan: spkIzinFmt_(x.ts), diproses: spkIzinFmt_(x.proses) } : null; }
+function spkIzinNow_(rows, per, grup) {   // izin terbaru untuk periode + grup; yang Disetujui tetapi lewat masa berlaku dianggap Kadaluarsa
+  const now = new Date().getTime(); let best = null;
+  rows.forEach(function (x) {
+    if (x.periode !== per || x.grup !== grup) return;
+    if (x.status === 'Disetujui' && x.sampai && x.sampai.getTime() < now) x.status = 'Kadaluarsa';
+    if (!best || x.row > best.row) best = x;
+  });
+  return best;
+}
+function spkIzinStatus_(per, grup) { return spkIzinOut_(spkIzinNow_(spkIzinRows_().rows, per, grup)); }
+function spkIzinReq(token, asRole, alasan) {
+  const ses = spkCek_(token), t = spkNilaiTarget_(ses, asRole), per = spkPeriode_(0);
+  if (ses.admin) throw new Error('Admin tidak perlu izin: langsung gunakan Buka kunci.');
+  alasan = str_(alasan).replace(/\s+/g, ' ').trim();
+  if (alasan.length < 5) throw new Error('Tulis alasan koreksi (minimal 5 huruf).');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const R = spkIzinRows_(), cur = spkIzinNow_(R.rows, per.readable, t.sheet);
+    if (cur && (cur.status === 'Menunggu' || cur.status === 'Disetujui')) return spkIzinOut_(cur);   // sudah ada permintaan / izin aktif
+    const id = 'IZ' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10);
+    R.sh.appendRow([id, new Date(), per.readable, t.sheet, ses.name, ses.role, alasan, 'Menunggu', '', '', '', '']);
+    SpreadsheetApp.flush();
+    return spkIzinOut_(spkIzinNow_(spkIzinRows_().rows, per.readable, t.sheet));
+  } finally { lock.releaseLock(); }
+}
+function spkIzinList(token) {
+  const ses = spkCek_(token);
+  if (!ses.admin) throw new Error('Hanya admin yang bisa melihat permintaan buka kunci.');
+  const R = spkIzinRows_(), now = new Date().getTime();
+  R.rows.forEach(function (x) { if (x.status === 'Disetujui' && x.sampai && x.sampai.getTime() < now) x.status = 'Kadaluarsa'; });
+  const wait = R.rows.filter(function (x) { return x.status === 'Menunggu'; }).reverse();
+  const done = R.rows.filter(function (x) { return x.status !== 'Menunggu'; }).slice(-8).reverse();
+  return { menunggu: wait.map(spkIzinOut_), terakhir: done.map(spkIzinOut_), jam: SPK_IZIN_JAM };
+}
+function spkIzinDecide(token, id, setuju, catatan) {
+  const ses = spkCek_(token);
+  if (!ses.admin) throw new Error('Hanya admin yang bisa menyetujui atau menolak.');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const R = spkIzinRows_(), x = R.rows.filter(function (q) { return q.id === str_(id); })[0];
+    if (!x) throw new Error('Permintaan tidak ditemukan.');
+    if (x.status !== 'Menunggu') throw new Error('Permintaan ini sudah diproses (' + x.status + ').');
+    const now = new Date(), ok = setuju === true || setuju === 'true' || setuju === 1;
+    R.sh.getRange(x.row, 8, 1, 5).setValues([[ok ? 'Disetujui' : 'Ditolak', ses.name, now, str_(catatan).trim(), ok ? new Date(now.getTime() + SPK_IZIN_JAM * 3600000) : '']]);
+    SpreadsheetApp.flush();
+    return { ok: true, status: ok ? 'Disetujui' : 'Ditolak' };
+  } finally { lock.releaseLock(); }
+}
+
 function spkNilaiSave(token, asRole, records) {
   const ses = spkCek_(token), t = spkNilaiTarget_(ses, asRole), per = spkPeriode_(0);
   if (!per.isOpen && !ses.admin) throw new Error('Input ditutup. Dibuka tanggal ' + SPK_BUKA_DARI + '-' + SPK_BUKA_SAMPAI + ' tiap bulan.');
@@ -4631,6 +4706,21 @@ function spkNilaiSave(token, asRole, records) {
     const sh = spkNilaiSheet_(t.sheet), v = sh.getDataRange().getDisplayValues(), c = spkNilaiCols_(v[0]), W = Math.max(v[0].length, 9);
     const idx = {};
     for (let r = 1; r < v.length; r++) if (str_(v[r][c['PERIODE']]).trim() === per.readable) idx[spkReg_(v[r][c['NO.REG']])] = r + 1;
+    // Koreksi nilai yang SUDAH terkirim: non-admin wajib punya izin admin (satu kali pakai); semua perubahan dicatat di "Log Koreksi Nilai"
+    const ubah = [];
+    (records || []).forEach(function (rec) {
+      const rr = idx[spkReg_(rec.noReg)]; if (!(rr > 0)) return;
+      const o1 = Number(v[rr - 1][c['KUALITAS']]), o2 = Number(v[rr - 1][c['KUANTITAS']]), q1 = Number(rec.nil1), q2 = Number(rec.nil2);
+      if (o1 >= 1 && o2 >= 1 && (o1 !== q1 || o2 !== q2)) ubah.push({ rec: rec, o1: o1, o2: o2, q1: q1, q2: q2 });
+    });
+    let izin = null;
+    if (ubah.length) {
+      if (!ses.admin) {
+        const cur = spkIzinNow_(spkIzinRows_().rows, per.readable, t.sheet);
+        if (!cur || cur.status !== 'Disetujui') throw new Error('Nilai periode ' + per.readable + ' sudah terkirim dan terkunci. Perubahan ' + ubah.length + ' nilai butuh persetujuan admin: ajukan "Buka kunci" lebih dulu.');
+        izin = cur;
+      }
+    }
     const results = [], add = [];
     (records || []).forEach(function (rec) {
       const key = spkReg_(rec.noReg), e = emp[key], n1 = Number(rec.nil1), n2 = Number(rec.nil2);
@@ -4647,6 +4737,14 @@ function spkNilaiSave(token, asRole, records) {
       const start = sh.getLastRow() + 1;
       sh.getRange(start, c['NO.REG'] + 1, add.length, 1).setNumberFormat('@');
       sh.getRange(start, 1, add.length, W).setValues(add);
+    }
+    if (ubah.length) {
+      try {
+        const lg = spkEnsure_('Log Koreksi Nilai', SPK_LOG_HEAD), now = new Date();
+        const lines = ubah.map(function (u) { const e = emp[spkReg_(u.rec.noReg)] || {}; return [now, per.readable, t.sheet, e.noReg || u.rec.noReg, e.nama || '', u.o1, u.o2, u.q1, u.q2, ses.name, izin ? izin.oleh : '(admin)', izin ? izin.id : '']; });
+        lg.getRange(lg.getLastRow() + 1, 1, lines.length, SPK_LOG_HEAD.length).setValues(lines);
+        if (izin) spkIzinRows_().sh.getRange(izin.row, 8).setValue('Terpakai');
+      } catch (eLg) { /* pencatatan gagal tidak membatalkan simpan */ }
     }
     SpreadsheetApp.flush();
     return { results: results };
