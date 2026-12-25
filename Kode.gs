@@ -1878,6 +1878,7 @@ function getPackMap_(force, cacheOnly) {
   if (kc < 1) kc = PACK_KIKC_DEFAULT;
   let ketc = -1;
   for (let j = 0; j < head.length; j++) { if (/^KET(ERANGAN)?\.?$/.test(head[j])) { ketc = j + 1; break; } }
+  if (ketc < 0) { for (let j = 0; j < head.length; j++) { if (/KET|REMARK|CATATAN|NOTE|INFO/.test(head[j])) { ketc = j + 1; break; } } }   // judul lain (mis. KETERANGAN PACK, REMARK)
   const width = Math.max(PACK_DATE_COL, kc, ketc);
   const disp = sh.getRange(2, 1, last - 1, width).getDisplayValues();
   const raw = sh.getRange(2, PACK_DATE_COL, last - 1, 1).getValues();
@@ -1890,8 +1891,8 @@ function getPackMap_(force, cacheOnly) {
     if (!key) continue;   // tanggal kosong / bukan tanggal: belum dianggap Pack
     const dmy = fmtDmy_(raw[i][0], disp[i][PACK_DATE_COL - 1], tz, mdy);
     if (best[k] === undefined || key > best[k]) { best[k] = key; res.map[k] = dmy; }
-    if (ketc > 0) {
-      exLots_(disp[i][ketc - 1]).forEach(function (x) {
+    if (ketc > 0 || width > 0) {
+      exLots_(ketc > 0 ? disp[i][ketc - 1] : disp[i].join(' ')).forEach(function (x) {
         x = normKikc_(x);
         if (x === k) return;
         if (bestEx[x] === undefined || key > bestEx[x]) { bestEx[x] = key; res.ex[x] = dmy; }
