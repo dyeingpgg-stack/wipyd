@@ -1786,7 +1786,7 @@
           }
         }
         rows.sort(function (x, y) { return numId(y[ib]) - numId(x[ib]); });
-        var def = [[it, 'NAMA KIMIA'], [il, '\u2211 BON'], [ij, '\u2211 LOT'], [ib, 'BOOKING (GRAM)'], [ikg, 'BOOKING (KG)'], [ier, 'BOOKING ERP (KG)'], [iy, 'KODE ENTRY'], [ik, 'KODE KIMIA'], [ie, 'KODE ERP']];
+        var def = [[it, 'NAMA KIMIA'], [ij, '\u2211 LOT'], [il, '\u2211 BON'], [ib, 'BOOKING (GRAM)'], [ikg, 'BOOKING (KG)'], [ier, 'BOOKING ERP (KG)'], [iy, 'KODE ENTRY'], [ik, 'KODE KIMIA'], [ie, 'KODE ERP']];
         cols = def.map(function (x) { return x[0]; });
         heads = def.map(function (x) { return x[1]; });
         missingCols = def.some(function (x) { return x[0] < 0; });
