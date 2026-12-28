@@ -3367,9 +3367,9 @@ function kimiaBookingVirtual_(res) {
   try {
     const sb = SpreadsheetApp.openById(RSP_ID_DB).getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === 'booked'; })[0];
     if (sb) {
-      const bv = sb.getDataRange().getValues();
-      const bh = bv[0].map(function (x) { return String(x).replace(/\s+/g, ' ').trim().toLowerCase(); });
-      const cI = bh.indexOf('item desc'), cV = bh.indexOf(BOOKED_KOLOM_BOOKING);
+      const bv = bookedRows_(sb);
+      const bh = bv[0].map(bookedNorm_);
+      const cI = bookedCol_(bh, 'item desc', /^item ?desc/, 2), cV = bookedCol_(bh, BOOKED_KOLOM_BOOKING, null, BOOKED_KOLOM_BOOKING === 'booking' ? 8 : 6);
       const pilih = function (re) { const c = bh.map(function (h, i) { return re.test(h) ? i : -1; }).filter(function (i) { return i >= 0; }); const j = c.filter(function (i) { return /jumlah|jml|\u2211/.test(bh[i]); }); return j.length ? j[0] : (c.length ? c[0] : -1); };
       const cBon = pilih(/bon/), cLot = pilih(/\blot\b/);
       const hI = res.headers.findIndex(function (h) { return /^item$/i.test(h); }), hB = res.headers.findIndex(function (h) { return /^booking$/i.test(h); }),
@@ -3398,6 +3398,23 @@ function kimiaBookingVirtual_(res) {
       }
     }
   } catch (eBkd) { res.bookedErr = eBkd.message; }
+}
+// Sheet "Booked": lewati baris judul/kosong di atas, header = baris (dalam 10 baris pertama) yang paling banyak cocok dengan nama kolom yang dikenal
+function bookedRows_(sb) {
+  const bv = sb.getDataRange().getValues(), want = ['itemdesc', 'itemcode', 'qoh1', 'booking', 'realisasitoday', 'afs1'];
+  let best = 0, bs = -1;
+  for (let i = 0; i < Math.min(10, bv.length); i++) {
+    const sc = bv[i].filter(function (x) { return want.indexOf(String(x).toLowerCase().replace(/[^a-z0-9]/g, '')) >= 0; }).length;
+    if (sc > bs) { bs = sc; best = i; }
+  }
+  return bv.slice(best);
+}
+function bookedNorm_(x) { return String(x).replace(/[_\s]+/g, ' ').trim().toLowerCase(); }
+function bookedCol_(bh, name, re, letter) {   // kolom menurut judul (spasi diabaikan), cadangan: pola, lalu posisi huruf kolom
+  const cp = function (h) { return String(h).replace(/ /g, ''); }, w = cp(name);
+  let i = bh.findIndex(function (h) { return cp(h) === w; });
+  if (i < 0 && re) i = bh.findIndex(function (h) { return re.test(h); });
+  return i >= 0 ? i : (letter >= 0 && letter < bh.length ? letter : -1);
 }
 // Kolom sheet "Booked" untuk angka BOOKING di tab Booking. Dipakai 'booking' (kolom Booking). Bila memang harus kolom Qoh 1, ubah menjadi 'qoh 1'.
 const BOOKED_KOLOM_BOOKING = 'booking';
@@ -3867,11 +3884,12 @@ function kimiaKritikal_() {
   try {
     const sb = SpreadsheetApp.openById(RSP_ID_DB).getSheets().filter(function (s) { return s.getName().trim().toLowerCase() === 'booked'; })[0];
     if (!sb) throw new Error('sheet "Booked" tidak ditemukan');
-    const bv = sb.getDataRange().getValues();
+    const bv = bookedRows_(sb);
     if (bv.length >= 2) {
-      const bh = bv[0].map(function (x) { return String(x).replace(/\s+/g, ' ').trim().toLowerCase(); });
-      const bc = function (n) { return bh.indexOf(n); };
-      const cI = bc('item desc'), cQ = bc('qoh 1'), cB = bc('booking'), cR = bc('realisasi today'), cA = bc('afs 1'), cG = bc('stock gki'), cS = bc('gkd+gki');
+      const bh = bv[0].map(bookedNorm_);
+      // Kolom sheet Booked: C Item Desc, G Qoh 1, I Booking, J Realisasi Today, K AFS 1 (dicari menurut judul, cadangan posisi huruf kolom)
+      const cI = bookedCol_(bh, 'item desc', /^item ?desc/, 2), cQ = bookedCol_(bh, 'qoh 1', /^qoh ?1/, 6), cB = bookedCol_(bh, 'booking', null, 8), cR = bookedCol_(bh, 'realisasi today', /^realisasi/, 9), cA = bookedCol_(bh, 'afs 1', /^afs ?1/, 10);
+      const cG = bookedCol_(bh, 'stock gki', /^(stock|stok) ?gki/, -1), cS = bookedCol_(bh, 'gkd+gki', /^(gkd ?\+ ?gki|sisa)/, -1);
       if (cI < 0) throw new Error('kolom "Item Desc" tidak ada di sheet Booked');
       const sk = function (x) { return kimiaSig_(x); };
       const nm = function (x) { if (typeof x === 'number') return x; const s = String(x == null ? '' : x).trim(); if (!s) return NaN; const n = parseFloat(s.replace(/[^\d.,\-]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? NaN : n; };
