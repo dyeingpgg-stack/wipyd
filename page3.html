@@ -1961,7 +1961,7 @@
     $('#s' + c.id).innerHTML = rows.length ? '' : '<div class="state">' + (all.length ? 'Tidak ada item yang cocok.' : (isR ? 'Tidak ada Rencana: Plan belum punya lot.' : 'Belum ada lot Plan yang terinput di WIP.')) + '</div>';
     $('#w' + c.id).classList.toggle('hidden', !rows.length);
   }
-  function openPlan(kind, force) {
+  function openPlan(kind, force) { if(kind==='real'){planShow('real');return;}
     var c = PK[kind], iso = PLD || 'latest';   // tanpa pilihan tanggal: selalu Plan terakhir yang dibuat (Create Plan), sampai ada Create Plan baru
     if (PLD) { $('#rcDate').value = PLD; $('#rlDate').value = PLD; }
     $('#s' + c.id).style.display = ''; $('#s' + c.id).innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
