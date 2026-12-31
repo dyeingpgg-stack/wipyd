@@ -4971,7 +4971,7 @@ function chatSearch(query,mode){
   if(term&&(!specific||intent.plan||intent.delivery||intent.packing||intent.celup||intent.resep))
     addGroup('Posisi lot / WIP','WIP YD','index.html',safe('WIP',function(){return cariData(term,mode||'admin')}),true);
   if(term&&(!specific||intent.plan))
-    addGroup('Plan / Sisa Order','Plan','index.html',safe('Plan',function(){return cariPlan(term)}),true);
+    if(intent.plan||!codeLike)addGroup('Plan / Sisa Order','Plan','index.html',safe('Plan',function(){return cariPlan(term)}),true);
   if(term&&(!specific||intent.wod||intent.corak))
     addGroup('WOD','WOD','index.html',safe('WOD',function(){return cariWod(term)}),true);
   if(intent.plan&&!term)
