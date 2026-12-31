@@ -4966,7 +4966,7 @@ function chatSearch(query,mode){
     }catch(e){errors.push(title+': '+e.message)}
   }
   function safe(title,fn){try{return fn()}catch(e){errors.push(title+': '+e.message);return null}}
-  var specific=intent.outstanding||intent.packing||intent.celup||intent.delivery||intent.kimia||intent.resep||intent.corak||intent.soft||intent.rph||intent.plan||intent.wod||intent.grm;
+  var codeLike=/^[a-z]{2,}[0-9]/.test(term.replace(/ /g,''))&&term.replace(/ /g,'').length>=7;var specific=intent.outstanding||intent.packing||intent.celup||intent.delivery||intent.kimia||intent.resep||intent.corak||intent.soft||intent.rph||intent.plan||intent.wod||intent.grm;
   /* Lot / WIP / Plan / WOD: pencarian lintas tanggal yang sudah ada */
   if(term&&(!specific||intent.plan||intent.delivery||intent.packing||intent.celup||intent.resep))
     addGroup('Posisi lot / WIP','WIP YD','index.html',safe('WIP',function(){return cariData(term,mode||'admin')}),true);
@@ -4976,22 +4976,22 @@ function chatSearch(query,mode){
     addGroup('WOD','WOD','index.html',safe('WOD',function(){return cariWod(term)}),true);
   if(intent.plan&&!term)
     addGroup('Plan hari ini','Plan Harian','index.html',safe('Plan hari ini',function(){return getPlanHari(Utilities.formatDate(today,tz,'yyyy-MM-dd'),'latest')}),false);
-  if(!specific||intent.celup)
+  if(intent.celup||(!specific&&!codeLike))
     addGroup('Celup (CLP)','CLP','index.html',safe('Celup',function(){return getList('clp')}),false);
-  if(!specific||intent.grm)
+  if(intent.grm||(!specific&&!codeLike))
     addGroup('GRM','GRM','index.html',safe('GRM',function(){return getList('grm')}),false);
   if(!specific||intent.packing){
     addGroup('Packing','PACK','page4.html',safe('Packing',function(){return getSheetList('pack',false,'','',term)}),!!term);
     if(intent.packing)addGroup('Detail Packing','PACK detail','page4.html',safe('Detail packing',function(){return getSheetList('packdetil',false,'','',term)}),!!term);
   }
-  if(!specific||intent.rph)
+  if(intent.rph||(!specific&&!codeLike))
     addGroup('RPH / Realisasi','RPH','page4.html',safe('RPH',function(){return getSheetList('rph',false,'','',term)}),!!term);
-  if(!specific||intent.soft||intent.supplier){
+  if(intent.soft||intent.supplier||(!specific&&!codeLike)){
     addGroup('SOFT','SOFT','page4.html',safe('SOFT',function(){return getSheetList('soft',false,'','',term)}),!!term);
     if(intent.soft&&!term)addGroup('SOFT hari ini','SOFT harian','page4.html',safe('SOFT hari ini',function(){return getSoftHari(Utilities.formatDate(today,tz,'yyyy-MM-dd'))}),false);
     if(intent.supplier)addGroup('Referensi supplier/benang','SOFT ref','page4.html',safe('Supplier',function(){return getSoftRef()}),false);
   }
-  if(intent.delivery||intent.outstanding||(term&&!specific)){
+  if(intent.delivery||(term&&!specific)||codeLike){
     var del=safe('Delivery',function(){return getDelivery('','',false)});
     if(del){
       var drows=chatRows_(del);
@@ -5005,9 +5005,9 @@ function chatSearch(query,mode){
       addGroup('Terlewat (lewat)','Outstanding','index.html',safe('Terlewat',function(){return getTerlewatLewat(Utilities.formatDate(today,tz,'yyyy-MM-dd'),false,'admin')}),!term);
     }else errors.push('Outstanding hanya untuk mode Admin');
   }
-  if(!specific||intent.kimia||intent.resep){
-    addGroup('Kimia Kritikal','Kritikal','page3.html',safe('Kritikal',function(){return chatKritikal_()}),false);
-    addGroup('Kimia Booked/Booking','Booking','page3.html',safe('Booking',function(){return getKimia('booking')}),false);
+  if(intent.kimia||intent.resep||codeLike||!specific){
+    if(!codeLike)addGroup('Kimia Kritikal','Kritikal','page3.html',safe('Kritikal',function(){return chatKritikal_()}),false);
+    if(!codeLike)addGroup('Kimia Booked/Booking','Booking','page3.html',safe('Booking',function(){return getKimia('booking')}),false);
     if(intent.kimia||term)addGroup('Mutasi stok kimia','Mutasi','page3.html',safe('Mutasi',function(){return getKimia('mutasi')}),false);
     addGroup('Resep per lot','Resep','page3.html',safe('Resep',function(){return getKimia('resep',term)}),false);
     if(intent.resep||intent.kimia){
@@ -5017,7 +5017,7 @@ function chatSearch(query,mode){
       addGroup('Kimia open','Open','page3.html',safe('Open',function(){return getKimia('open')}),false);
     }
   }
-  if(intent.corak||(!specific&&term)){
+  if(intent.corak||(!specific&&term&&!codeLike)){
     addGroup('Corak / Pidang','Corak','page2.html',safe('Corak',function(){return getPidang()}),false);
     if(intent.corak){
       addGroup('Hank Amak','WOD customer','page2.html',safe('Amak',function(){return getWodCust('amak')}),false);
