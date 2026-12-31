@@ -4854,3 +4854,191 @@ function diagnosaSpk() {
     catch (e) { Logger.log(nm.toUpperCase() + ': ' + e.message); }
   });
 }
+/* ===== Chatbot pencarian DyePocket (gratis, READ-ONLY, tanpa AI eksternal) =====
+   Hanya memanggil fungsi baca yang sudah ada. Tidak menulis spreadsheet.
+   Sengaja TIDAK memakai: getKimia('kritikal') & getKimiaOut (bisa menulis/membuat
+   sheet), getList('plan') (bisa migrasi alokasi), dan data SPK (login karyawan). */
+function chatNorm_(s){return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function chatCompact_(s){return chatNorm_(s).replace(/ /g,'')}
+function chatRows_(data){
+  if(!data)return[];
+  if(Array.isArray(data))return data;
+  if(data.headers&&Array.isArray(data.rows))return data.rows.map(function(r){
+    if(!Array.isArray(r))return r;var o={};
+    data.headers.forEach(function(h,i){if(h&&r[i]!==''&&r[i]!=null)o[h]=r[i]});return o});
+  if(Array.isArray(data.data))return data.data;
+  if(Array.isArray(data.rows))return data.rows;
+  if(Array.isArray(data.list))return data.list;
+  if(Array.isArray(data.items))return data.items;
+  if(Array.isArray(data.hasil))return data.hasil;
+  return[data];
+}
+function chatRowText_(row){
+  if(row==null)return'';
+  if(typeof row!=='object')return String(row);
+  return Object.keys(row).map(function(k){var v=row[k];
+    return (v&&typeof v==='object')?JSON.stringify(v):String(v==null?'':v)}).join(' ');
+}
+function chatMatch_(rows,tokens,phrase){
+  if(!tokens.length)return rows.slice();
+  var scored=[];
+  rows.forEach(function(row){
+    var t=chatNorm_(chatRowText_(row)),c=t.replace(/ /g,''),score=0,hit=0;
+    tokens.forEach(function(tok){var tc=chatCompact_(tok);
+      if(tc&&c.indexOf(tc)>=0){hit++;score+=tc.length>=5?3:1}});
+    if(phrase&&t.indexOf(phrase)>=0)score+=5;
+    if(hit===tokens.length)scored.push({row:row,score:score});
+    else if(tokens.length>1&&hit>=Math.ceil(tokens.length/2))scored.push({row:row,score:score-2});
+  });
+  scored.sort(function(a,b){return b.score-a.score});
+  return scored.map(function(x){return x.row});
+}
+function chatCard_(title,source,page,row){
+  var lines=[];
+  if(row&&typeof row==='object'&&!Array.isArray(row)){
+    Object.keys(row).forEach(function(k){var v=row[k];
+      if(v===''||v==null||typeof v==='object')return;
+      if(lines.length<9)lines.push(k+': '+String(v).slice(0,90))});
+  }else if(row!=null)lines.push(String(row).slice(0,160));
+  var head=title;
+  if(row&&typeof row==='object'){
+    var keys=Object.keys(row);
+    for(var i=0;i<keys.length;i++){var k=keys[i].toLowerCase();
+      if(/kikc|lot|kode|nama|warna|corak|item|supplier|mesin|no /.test(k)&&row[keys[i]]){head=String(row[keys[i]]).slice(0,70);break}}
+  }
+  return{title:head,source:source,page:page,lines:lines};
+}
+function chatKritikal_(){
+  /* Baca langsung sheet Kritikal (tanpa menulis item baru seperti getKimia). */
+  var out=[];
+  (typeof KRITIKAL_SS_IDS!=='undefined'?KRITIKAL_SS_IDS:[]).forEach(function(id){
+    try{var sh=SpreadsheetApp.openById(id).getSheetByName('Kritikal');if(!sh)return;
+      var v=sh.getDataRange().getDisplayValues();if(v.length<3)return;
+      var head=v[0];
+      for(var r=2;r<v.length;r++){var o={},any=false;
+        head.forEach(function(h,i){if(h&&v[r][i]){o[h]=v[r][i];any=true}});
+        if(any)out.push(o)}
+    }catch(e){}
+  });
+  return out;
+}
+function chatSearch(query,mode){
+  var q=String(query||'').trim();
+  var help='Contoh: "lot AHN26J001 di mana", "stok kimia soda", "outstanding hari ini", "packing hari ini", "celup mesin 5", "delivery terlewat", "corak AP01A", "resep lot …", "stok SOFT", "plan hari ini", "WOD …", "GRM …".';
+  if(q.length<3)return{answer:'Pertanyaannya terlalu pendek. Sebutkan kode lot/KIKC, warna, nama kimia, atau kata kunci data. '+help,cards:[]};
+  var nq=chatNorm_(q);
+  function has(words){return words.some(function(w){return (' '+nq+' ').indexOf(' '+w+' ')>=0||nq.indexOf(w)>=0})}
+  var intent={
+    outstanding:has(['outstanding','terlewat','lewat','telat','terlambat','miss']),
+    packing:has(['packing','pack','kemas']),
+    celup:has(['celup','dyeing','mesin']),
+    delivery:has(['delivery','kirim','pengiriman']),
+    kimia:has(['kimia','kritikal','booked','booking','stok','stock','soda','garam','dye','pewarna','bon','mutasi','kamus']),
+    resep:has(['resep','formula','recipe']),
+    corak:has(['corak','warna','pidang','hank','amak','goyor']),
+    soft:has(['soft','softener','pelembut']),
+    rph:has(['rph','realisasi']),
+    plan:has(['plan','rencana','jadwal','sisa order','pending']),
+    wod:has(['wod']),
+    grm:has(['grm','gramasi']),
+    supplier:has(['supplier','pemasok']),
+    spk:has(['spk'])
+  };
+  if(intent.spk)return{answer:'Data SPK adalah penilaian/absensi karyawan yang dilindungi login, jadi tidak saya tampilkan lewat chatbot. Silakan buka halaman SPK dan login di sana.',cards:[{title:'SPK',source:'Login karyawan',page:'page5.html',lines:['Buka halaman SPK untuk login.']}]};
+  var stop=('cari carikan tolong saya ingin mau tanya apa berapa siapa dimana di mana kapan bagaimana kenapa lot kikc data info status posisi ada yang dan atau untuk dari ke hari ini kemarin besok semua tampilkan lihat cek check please the of stok stock kimia kritikal booked booking packing pack kemas celup delivery kirim pengiriman outstanding terlewat lewat telat terlambat miss resep formula corak warna soft rph realisasi plan rencana jadwal wod grm gramasi supplier mesin dyeing').split(' ');
+  var tokens=nq.split(' ').filter(function(t){return t.length>=2&&stop.indexOf(t)<0});
+  var term=tokens.join(' ');
+  var today=new Date(),tz='Asia/Jakarta';
+  var dmy=function(d){return Utilities.formatDate(d,tz,'dd/MM/yyyy')};
+  var dateFilter='';
+  if(/hari ini/.test(nq))dateFilter=dmy(today);
+  else if(/kemarin/.test(nq))dateFilter=dmy(new Date(today.getTime()-864e5));
+  var groups=[],errors=[];
+  function addGroup(title,source,page,rows,preFiltered){
+    try{
+      var list=chatRows_(rows);
+      if(dateFilter&&!preFiltered){
+        var byDate=list.filter(function(r){return chatRowText_(r).indexOf(dateFilter)>=0});
+        if(byDate.length)list=byDate;
+      }
+      var matched=preFiltered?list:chatMatch_(list,tokens,term);
+      if(matched.length)groups.push({title:title,source:source,page:page,total:matched.length,rows:matched.slice(0,4)});
+    }catch(e){errors.push(title+': '+e.message)}
+  }
+  function safe(title,fn){try{return fn()}catch(e){errors.push(title+': '+e.message);return null}}
+  var specific=intent.outstanding||intent.packing||intent.celup||intent.delivery||intent.kimia||intent.resep||intent.corak||intent.soft||intent.rph||intent.plan||intent.wod||intent.grm;
+  /* Lot / WIP / Plan / WOD: pencarian lintas tanggal yang sudah ada */
+  if(term&&(!specific||intent.plan||intent.delivery||intent.packing||intent.celup||intent.resep))
+    addGroup('Posisi lot / WIP','WIP YD','index.html',safe('WIP',function(){return cariData(term,mode||'admin')}),true);
+  if(term&&(!specific||intent.plan))
+    addGroup('Plan / Sisa Order','Plan','index.html',safe('Plan',function(){return cariPlan(term)}),true);
+  if(term&&(!specific||intent.wod||intent.corak))
+    addGroup('WOD','WOD','index.html',safe('WOD',function(){return cariWod(term)}),true);
+  if(intent.plan&&!term)
+    addGroup('Plan hari ini','Plan Harian','index.html',safe('Plan hari ini',function(){return getPlanHari(dmy(today),'latest')}),false);
+  if(!specific||intent.celup)
+    addGroup('Celup (CLP)','CLP','index.html',safe('Celup',function(){return getList('clp')}),false);
+  if(!specific||intent.grm)
+    addGroup('GRM','GRM','index.html',safe('GRM',function(){return getList('grm')}),false);
+  if(!specific||intent.packing){
+    addGroup('Packing','PACK','page4.html',safe('Packing',function(){return getSheetList('pack',false,'','',term)}),!!term);
+    if(intent.packing)addGroup('Detail Packing','PACK detail','page4.html',safe('Detail packing',function(){return getSheetList('packdetil',false,'','',term)}),!!term);
+  }
+  if(!specific||intent.rph)
+    addGroup('RPH / Realisasi','RPH','page4.html',safe('RPH',function(){return getSheetList('rph',false,'','',term)}),!!term);
+  if(!specific||intent.soft||intent.supplier){
+    addGroup('SOFT','SOFT','page4.html',safe('SOFT',function(){return getSheetList('soft',false,'','',term)}),!!term);
+    if(intent.soft&&!term)addGroup('SOFT hari ini','SOFT harian','page4.html',safe('SOFT hari ini',function(){return getSoftHari(dmy(today))}),false);
+    if(intent.supplier)addGroup('Referensi supplier/benang','SOFT ref','page4.html',safe('Supplier',function(){return getSoftRef()}),false);
+  }
+  if(intent.delivery||intent.outstanding||(term&&!specific)){
+    var del=safe('Delivery',function(){return getDelivery('','',false)});
+    if(del){
+      var drows=chatRows_(del);
+      if(intent.delivery&&!term)drows=drows.filter(function(r){return /terlambat|telat|lewat/i.test(chatRowText_(r))});
+      addGroup('Delivery','Delivery','page4.html',drows,!term);
+    }
+  }
+  if(intent.outstanding){
+    if(mode==='admin'){
+      addGroup('Outstanding / Terlewat','Outstanding','index.html',safe('Outstanding',function(){return getTerlewat(dmy(today),false,'admin')}),!term);
+      addGroup('Terlewat (lewat)','Outstanding','index.html',safe('Terlewat',function(){return getTerlewatLewat(dmy(today),false,'admin')}),!term);
+    }else errors.push('Outstanding hanya untuk mode Admin');
+  }
+  if(!specific||intent.kimia||intent.resep){
+    addGroup('Kimia Kritikal','Kritikal','page3.html',safe('Kritikal',function(){return chatKritikal_()}),false);
+    addGroup('Kimia Booked/Booking','Booking','page3.html',safe('Booking',function(){return getKimia('booking')}),false);
+    if(intent.kimia||term)addGroup('Mutasi stok kimia','Mutasi','page3.html',safe('Mutasi',function(){return getKimia('mutasi')}),false);
+    addGroup('Resep per lot','Resep','page3.html',safe('Resep',function(){return getKimia('resep',term)}),false);
+    if(intent.resep||intent.kimia){
+      addGroup('Lot Confirmed','Confirmed','page3.html',safe('Confirmed',function(){return getKimia('conf')}),false);
+      addGroup('Kamus kimia','Kamus','page3.html',safe('Kamus',function(){return getKimia('kamus')}),false);
+      addGroup('Bon kimia','Bon','page3.html',safe('Bon',function(){return getKimia('bon')}),false);
+      addGroup('Kimia open','Open','page3.html',safe('Open',function(){return getKimia('open')}),false);
+    }
+  }
+  if(intent.corak||(!specific&&term)){
+    addGroup('Corak / Pidang','Corak','page2.html',safe('Corak',function(){return getPidang()}),false);
+    if(intent.corak){
+      addGroup('Hank Amak','WOD customer','page2.html',safe('Amak',function(){return getWodCust('amak')}),false);
+      addGroup('Hank Goyor','WOD customer','page2.html',safe('Goyor',function(){return getWodCust('goyor')}),false);
+      addGroup('Master corak','Master','page2.html',safe('Master corak',function(){return getWodCust('master')}),false);
+    }
+  }
+  if(intent.celup&&has(['mesin','stop','kapasitas'])){
+    var mesin=safe('Mesin',function(){return readMesinStop_()});
+    if(mesin)addGroup('Mesin stop','Mesin','index.html',Object.keys(mesin).map(function(k){return{Mesin:k,Info:JSON.stringify(mesin[k]).slice(0,140)}}),false);
+  }
+  if(!groups.length){
+    return{answer:'Tidak ditemukan data untuk "'+q+'". Coba kode lot/KIKC yang lebih lengkap, nama warna/corak, atau nama kimia tanpa kata tambahan. '+help+(errors.length?' (Sebagian sumber tidak terbaca: '+errors.slice(0,3).join('; ')+')':''),cards:[]};
+  }
+  var cards=[],summary=[];
+  groups.slice(0,8).forEach(function(g){
+    summary.push(g.title+' '+g.total);
+    g.rows.forEach(function(row){if(cards.length<24)cards.push(chatCard_(g.title,g.source,g.page,row))});
+  });
+  var answer='Ditemukan '+summary.join(' · ')+(term?' untuk "'+term+'"':'')+'. Berikut hasil teratasnya (read-only, data tidak diubah):';
+  if(errors.length)answer+=' Catatan: '+errors.slice(0,2).join('; ')+'.';
+  return{answer:answer,cards:cards,groups:summary};
+}
+API_FUNCS.chatSearch=function(a){return chatSearch(a[0],a[1])};
