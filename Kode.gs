@@ -4898,7 +4898,7 @@ function chatCard_(title,source,page,row){
   if(row&&typeof row==='object'&&!Array.isArray(row)){
     Object.keys(row).forEach(function(k){var v=row[k];
       if(v===''||v==null||typeof v==='object')return;
-      if(lines.length<9)lines.push(k+': '+String(v).slice(0,90))});
+      if(lines.length<9&&k.indexOf('row')<0&&k.length>2)lines.push(k+': '+String(v).slice(0,90))});
   }else if(row!=null)lines.push(String(row).slice(0,160));
   var head=title;
   if(row&&typeof row==='object'){
