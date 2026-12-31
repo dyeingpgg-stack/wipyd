@@ -38,7 +38,7 @@ var ball=document.createElement('button');ball.id='dpChatBall';ball.type='button
 ball.setAttribute('aria-label','Buka DyeBot, chatbot pencarian DyePocket (bisa digeser)');
 ball.title='Tanya DyePocket - tap untuk membuka, geser untuk memindah';ball.innerHTML=mascot;
 var panel=document.createElement('section');panel.id='dpChatPanel';panel.setAttribute('aria-label','Chatbot pencarian DyePocket');
-panel.innerHTML='<div class="dpHead"><div><b>🧶 DyeBot</b><small>Pencarian data · read-only · gratis</small></div>'
+panel.innerHTML='<div class="dpHead"><div><b>🧶 DyeBot</b><small>Pencarian data</small></div>'
 +'<button type="button" id="dpChatClear" title="Hapus riwayat" aria-label="Hapus riwayat chat">🗑</button>'
 +'<button type="button" id="dpChatClose" title="Tutup" aria-label="Tutup panel chat">✕</button></div>'
 +'<div id="dpChatBody"></div><div class="dpChips" id="dpChatChips"></div>'
