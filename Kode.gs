@@ -4991,7 +4991,7 @@ function chatSearch(query,mode){
     if(intent.soft&&!term)addGroup('SOFT hari ini','SOFT harian','page4.html',safe('SOFT hari ini',function(){return getSoftHari(Utilities.formatDate(today,tz,'yyyy-MM-dd'))}),false);
     if(intent.supplier)addGroup('Referensi supplier/benang','SOFT ref','page4.html',safe('Supplier',function(){return getSoftRef()}),false);
   }
-  if(intent.delivery||(term&&!specific)||codeLike){
+  if(intent.delivery||(term&&!specific&&!codeLike)){
     var del=safe('Delivery',function(){return getDelivery('','',false)});
     if(del){
       var drows=chatRows_(del);
