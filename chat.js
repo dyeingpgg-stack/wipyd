@@ -1,0 +1,98 @@
+/* DyePocket floating search chatbot (free, read-only, no external AI). Mascot: cute teal-blue dye-drop robot ball, draggable, edge-snapping, auto-transparent on mobile when idle. */
+(function(){
+if(window.__dyepocketChat)return;window.__dyepocketChat=true;
+var API='';try{API=window.WIPYD_API_URL||''}catch(e){}
+if(!API){try{API=WIPYD_API_URL}catch(e){}}
+if(!API){try{API=API_URL}catch(e){}}
+if(!API){try{API=window.API_URL||''}catch(e){}}
+var MODE='admin';try{var qs=new URLSearchParams(location.search);if(qs.get('mode'))MODE=qs.get('mode');else if(/viewer\.html/.test(location.pathname))MODE='viewer';else if(/pc\.html/.test(location.pathname))MODE='pc'}catch(e){}
+var css='#dpChatBall{position:fixed;z-index:99990;width:62px;height:62px;border:none;background:transparent;padding:0;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;transition:left .28s ease,top .28s ease,opacity .45s ease,transform .45s ease;filter:drop-shadow(0 6px 14px rgba(2,80,110,.35))}'
++'#dpChatBall:focus-visible{outline:3px solid #f5b301;outline-offset:3px;border-radius:50%}'
++'#dpChatBall.dpIdle{opacity:.42;transform:scale(.86)}#dpChatBall.dpDrag{transition:none;opacity:1;transform:scale(1.06)}'
++'#dpChatBall svg{width:100%;height:100%;display:block;pointer-events:none}'
++'#dpChatBall .dpBob{animation:dpBob 3.2s ease-in-out infinite;transform-origin:50% 60%}@keyframes dpBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}'
++'@media (prefers-reduced-motion:reduce){#dpChatBall .dpBob{animation:none}}'
++'#dpChatPanel{position:fixed;z-index:99991;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));width:min(390px,calc(100vw - 24px));height:min(560px,calc(100dvh - 120px));background:#f4fafc;border-radius:20px;box-shadow:0 18px 50px rgba(3,60,90,.35);display:none;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}'
++'#dpChatPanel.dpOpen{display:flex}.dpHead{background:linear-gradient(135deg,#0e7490,#0369a1);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}'
++'.dpHead b{font-size:15px}.dpHead small{display:block;opacity:.85;font-size:11px;font-weight:400}.dpHead button{margin-left:auto;background:rgba(255,255,255,.18);color:#fff;border:none;border-radius:10px;width:34px;height:34px;font-size:16px;cursor:pointer}.dpHead button+button{margin-left:6px}'
++'#dpChatBody{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:9px}'
++'.dpMsg{max-width:88%;padding:9px 12px;border-radius:16px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}'
++'.dpMe{align-self:flex-end;background:#0e7490;color:#fff;border-bottom-right-radius:5px}.dpBot{align-self:flex-start;background:#fff;color:#12303d;border:1px solid #d7e9ef;border-bottom-left-radius:5px}'
++'.dpCard{background:#eef7fa;border:1px solid #cfe6ee;border-radius:12px;padding:8px 10px;margin-top:7px;font-size:12.5px}.dpCard b{color:#075e7a}.dpCard .dpSrc{color:#5b7c8a;font-size:11px}.dpCard a{color:#0369a1;font-weight:600;text-decoration:none}'
++'.dpChips{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}.dpChips button{border:1px solid #b9d9e4;background:#fff;color:#075e7a;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}'
++'.dpFoot{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dcecf1}'
++'#dpChatInput{flex:1;border:1px solid #b9d9e4;border-radius:999px;padding:10px 14px;font-size:14px;outline:none;min-width:0}'
++'#dpChatSend{background:#0e7490;color:#fff;border:none;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer}#dpChatSend:disabled{opacity:.5}';
+var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+var mascot='<svg viewBox="0 0 100 100" aria-hidden="true"><g class="dpBob">'
++'<line x1="50" y1="16" x2="50" y2="6" stroke="#0369a1" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="5" r="5" fill="#fbbf24" stroke="#fff" stroke-width="2"/>'
++'<path d="M50 12 C50 12 18 44 18 63 a32 30 0 0 0 64 0 C82 44 50 12 50 12Z" fill="#0e9db8" stroke="#075e7a" stroke-width="3"/>'
++'<ellipse cx="50" cy="66" rx="24" ry="20" fill="#bfeef7" opacity=".85"/>'
++'<circle cx="39" cy="60" r="6.5" fill="#fff"/><circle cx="61" cy="60" r="6.5" fill="#fff"/><circle cx="40" cy="61" r="3.4" fill="#12303d"/><circle cx="62" cy="61" r="3.4" fill="#12303d"/>'
++'<circle cx="41.5" cy="59.5" r="1.2" fill="#fff"/><circle cx="63.5" cy="59.5" r="1.2" fill="#fff"/>'
++'<path d="M44 72 Q50 77 56 72" fill="none" stroke="#12303d" stroke-width="3" stroke-linecap="round"/>'
++'<circle cx="30" cy="70" r="4.5" fill="#fda4af" opacity=".9"/><circle cx="70" cy="70" r="4.5" fill="#fda4af" opacity=".9"/>'
++'<rect x="70" y="24" width="26" height="19" rx="8" fill="#fff" stroke="#0369a1" stroke-width="2.5"/><path d="M76 43 L74 50 L84 43Z" fill="#fff" stroke="#0369a1" stroke-width="2"/>'
++'<circle cx="78" cy="33.5" r="2.4" fill="#0e9db8"/><circle cx="84" cy="33.5" r="2.4" fill="#f59e0b"/><circle cx="90" cy="33.5" r="2.4" fill="#0e9db8"/></g></svg>';
+var ball=document.createElement('button');ball.id='dpChatBall';ball.type='button';
+ball.setAttribute('aria-label','Buka chatbot pencarian DyePocket (bisa digeser)');
+ball.title='Tanya DyePocket - tap untuk membuka, geser untuk memindah';ball.innerHTML=mascot;
+var panel=document.createElement('section');panel.id='dpChatPanel';panel.setAttribute('aria-label','Chatbot pencarian DyePocket');
+panel.innerHTML='<div class="dpHead"><div><b>💧 Tanya DyePocket</b><small>Pencarian data · read-only · gratis</small></div>'
++'<button type="button" id="dpChatClear" title="Hapus riwayat" aria-label="Hapus riwayat chat">🗑</button>'
++'<button type="button" id="dpChatClose" title="Tutup" aria-label="Tutup panel chat">✕</button></div>'
++'<div id="dpChatBody"></div><div class="dpChips" id="dpChatChips"></div>'
++'<form class="dpFoot" id="dpChatForm"><input id="dpChatInput" autocomplete="off" placeholder="Cari lot, warna, kimia, stok…" aria-label="Pertanyaan pencarian">'
++'<button id="dpChatSend" type="submit">Kirim</button></form>';
+document.body.appendChild(ball);document.body.appendChild(panel);
+var body=panel.querySelector('#dpChatBody'),input=panel.querySelector('#dpChatInput'),sendBtn=panel.querySelector('#dpChatSend');
+var HKEY='dyepocketChatV1',PKEY='dyepocketChatPosV1';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function pageHref(p){if(!p)return'';if(/script\.google\.com/.test(location.hostname)){var m=/page(\d)\.html/.exec(p);return m?('?page='+m[1]+'&mode='+encodeURIComponent(MODE)):('?mode='+encodeURIComponent(MODE))}return p}
+function addMsg(who,text,cards,save){var d=document.createElement('div');d.className='dpMsg '+(who==='me'?'dpMe':'dpBot');d.innerHTML=esc(text);
+(cards||[]).forEach(function(c){var card=document.createElement('div');card.className='dpCard';var h='<b>'+esc(c.title||'')+'</b>';
+if(c.source)h+=' <span class="dpSrc">· '+esc(c.source)+'</span>';
+(c.lines||[]).forEach(function(l){h+='<br>'+esc(l)});
+if(c.page)h+='<br><a href="'+esc(pageHref(c.page))+'">Buka halaman →</a>';card.innerHTML=h;d.appendChild(card)});
+body.appendChild(d);body.scrollTop=body.scrollHeight;
+if(save!==false){try{var hist=JSON.parse(localStorage.getItem(HKEY)||'[]');hist.push({who:who,text:text,cards:cards||[]});localStorage.setItem(HKEY,JSON.stringify(hist.slice(-30)))}catch(e){}}
+return d}
+var chips=['Outstanding hari ini','Stok kimia kritikal','Packing hari ini','Celup hari ini','Delivery terlewat','Corak / warna','Stok SOFT','Plan hari ini'];
+var chipBox=panel.querySelector('#dpChatChips');
+chips.forEach(function(c){var b=document.createElement('button');b.type='button';b.textContent=c;b.onclick=function(){input.value=c;ask()};chipBox.appendChild(b)});
+try{var old=JSON.parse(localStorage.getItem(HKEY)||'[]');
+if(old.length)old.forEach(function(m){addMsg(m.who,m.text,m.cards,false)});
+else addMsg('bot','Halo! Saya maskot DyePocket 💧 Tanya apa saja tentang data aplikasi, misalnya kode lot/KIKC, warna/corak, stok kimia, packing, celup, delivery, outstanding, RPH, SOFT, plan, WOD, atau GRM. Saya hanya membaca data, tidak mengubah apa pun.',null,false)}catch(e){}
+var busy=false;
+function ask(){var q=input.value.trim();if(!q||busy)return;input.value='';addMsg('me',q);busy=true;sendBtn.disabled=true;
+var wait=addMsg('bot','Mencari di data DyePocket…',null,false);wake();
+if(!API){wait.textContent='Alamat API tidak ditemukan di halaman ini.';busy=false;sendBtn.disabled=false;return}
+fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'chatSearch',args:[q,MODE]})})
+.then(function(r){return r.json()}).then(function(j){wait.remove();
+if(j&&j.ok&&j.result)addMsg('bot',j.result.answer||'Selesai.',j.result.cards||[]);
+else addMsg('bot','Maaf, pencarian gagal: '+((j&&j.error)||'respons tidak dikenal')+'. Coba kata kunci lain.')})
+.catch(function(err){wait.remove();addMsg('bot','Maaf, tidak bisa menghubungi server ('+err.message+'). Periksa koneksi lalu coba lagi.')})
+.then(function(){busy=false;sendBtn.disabled=false;wake()})}
+panel.querySelector('#dpChatForm').addEventListener('submit',function(e){e.preventDefault();ask()});
+panel.querySelector('#dpChatClose').onclick=function(){panel.classList.remove('dpOpen');wake()};
+panel.querySelector('#dpChatClear').onclick=function(){try{localStorage.removeItem(HKEY)}catch(e){}body.innerHTML='';addMsg('bot','Riwayat dihapus. Silakan tanya lagi 💧',null,false)};
+var SIZE=62,idleTimer=null;
+function clampPos(x,y){var maxX=Math.max(4,innerWidth-SIZE-4);var maxY=Math.max(4,innerHeight-SIZE-76);return{x:Math.min(Math.max(4,x),maxX),y:Math.min(Math.max(4,y),maxY)}}
+function place(x,y,save){var p=clampPos(x,y);ball.style.left=p.x+'px';ball.style.top=p.y+'px';if(save){try{localStorage.setItem(PKEY,JSON.stringify(p))}catch(e){}}return p}
+function wake(){ball.classList.remove('dpIdle');clearTimeout(idleTimer);idleTimer=setTimeout(function(){if(!panel.classList.contains('dpOpen')&&innerWidth<=820)ball.classList.add('dpIdle')},3500)}
+(function(){var p=null;try{p=JSON.parse(localStorage.getItem(PKEY)||'null')}catch(e){}
+if(p&&typeof p.x==='number')place(p.x,p.y,false);else place(innerWidth-SIZE-14,innerHeight-SIZE-96,false);wake()})();
+addEventListener('resize',function(){var r=ball.getBoundingClientRect();place(r.left,r.top,false)});
+ball.addEventListener('mouseenter',wake);ball.addEventListener('focus',wake);
+var drag=null,moved=false;
+ball.addEventListener('pointerdown',function(e){wake();moved=false;var r=ball.getBoundingClientRect();
+drag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top,sx:e.clientX,sy:e.clientY};try{ball.setPointerCapture(e.pointerId)}catch(err){}});
+ball.addEventListener('pointermove',function(e){if(!drag||e.pointerId!==drag.id)return;
+if(Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>8){moved=true;ball.classList.add('dpDrag')}
+if(moved)place(e.clientX-drag.dx,e.clientY-drag.dy,false)});
+function endDrag(e){if(!drag||e.pointerId!==drag.id)return;drag=null;ball.classList.remove('dpDrag');
+if(moved){var r=ball.getBoundingClientRect();var snapX=(r.left+SIZE/2<innerWidth/2)?6:innerWidth-SIZE-6;place(snapX,r.top,true);wake()}}
+ball.addEventListener('pointerup',endDrag);ball.addEventListener('pointercancel',endDrag);
+ball.addEventListener('click',function(){if(moved){moved=false;return}wake();panel.classList.toggle('dpOpen');
+if(panel.classList.contains('dpOpen')){ball.classList.remove('dpIdle');setTimeout(function(){input.focus()},60)}else wake()});
+})();
