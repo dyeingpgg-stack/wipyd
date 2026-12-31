@@ -4982,7 +4982,7 @@ function chatSearch(query,mode){
     addGroup('GRM','GRM','index.html',safe('GRM',function(){return getList('grm')}),false);
   if(!specific||intent.packing){
     if(intent.packing||!codeLike)addGroup('Packing','PACK','page4.html',safe('Packing',function(){return getSheetList('pack',false,'','',term)}),!!term);
-    if(intent.packing)addGroup('Detail Packing','PACK detail','page4.html',safe('Detail packing',function(){return getSheetList('packdetil',false,'','',term)}),!!term);
+    if(intent.packing)if(term)addGroup('Detail Packing','PACK detail','page4.html',safe('Detail packing',function(){return getSheetList('packdetil',false,'','',term)}),!!term);
   }
   if(intent.rph||(!specific&&!codeLike))
     addGroup('RPH / Realisasi','RPH','page4.html',safe('RPH',function(){return getSheetList('rph',false,'','',term)}),!!term);
@@ -5020,9 +5020,9 @@ function chatSearch(query,mode){
   if(intent.corak||(!specific&&term&&!codeLike)){
     addGroup('Corak / Pidang','Corak','page2.html',safe('Corak',function(){return getPidang()}),false);
     if(intent.corak){
-      addGroup('Hank Amak','WOD customer','page2.html',safe('Amak',function(){return getWodCust('amak')}),false);
-      addGroup('Hank Goyor','WOD customer','page2.html',safe('Goyor',function(){return getWodCust('goyor')}),false);
-      addGroup('Master corak','Master','page2.html',safe('Master corak',function(){return getWodCust('master')}),false);
+      if(term)addGroup('Hank Amak','WOD customer','page2.html',safe('Amak',function(){return getWodCust('amak')}),false);
+      if(term)addGroup('Hank Goyor','WOD customer','page2.html',safe('Goyor',function(){return getWodCust('goyor')}),false);
+      if(term)addGroup('Master corak','Master','page2.html',safe('Master corak',function(){return getWodCust('master')}),false);
     }
   }
   if(intent.celup&&has(['mesin','stop','kapasitas'])){
