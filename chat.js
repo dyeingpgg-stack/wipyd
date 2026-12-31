@@ -145,7 +145,7 @@ var css='#dpChatBall{width:68px;height:68px}'
 +'#dpChatBall.dpSad img.dpFace{animation:dpSad .6s ease}'
 +'@keyframes dpSad{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg) translateY(2px)}75%{transform:rotate(5deg) translateY(2px)}}'
 +'#dpChatBall.dpDrag img.dpFace{animation:none;transform:scale(1.1) rotate(var(--dpTilt,0deg))}'
-+'.dpHead img.dpHeadFace{width:38px;height:38px;object-fit:contain;border-radius:20px;background:rgba(255,255,255,.9);padding:2px}'
++'.dpHead img.dpHeadFace{width:34px;height:42px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}'
 +'@media (prefers-reduced-motion:reduce){#dpChatBall img.dpFace{animation:none!important}}';
 var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 ball.innerHTML='<img class="dpFace" alt="" draggable="false" src="'+IMG.avatar+'">';
