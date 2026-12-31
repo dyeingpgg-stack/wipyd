@@ -4981,7 +4981,7 @@ function chatSearch(query,mode){
   if(intent.grm||(!specific&&!codeLike))
     addGroup('GRM','GRM','index.html',safe('GRM',function(){return getList('grm')}),false);
   if(!specific||intent.packing){
-    addGroup('Packing','PACK','page4.html',safe('Packing',function(){return getSheetList('pack',false,'','',term)}),!!term);
+    if(intent.packing||!codeLike)addGroup('Packing','PACK','page4.html',safe('Packing',function(){return getSheetList('pack',false,'','',term)}),!!term);
     if(intent.packing)addGroup('Detail Packing','PACK detail','page4.html',safe('Detail packing',function(){return getSheetList('packdetil',false,'','',term)}),!!term);
   }
   if(intent.rph||(!specific&&!codeLike))
@@ -4996,7 +4996,7 @@ function chatSearch(query,mode){
     if(del){
       var drows=chatRows_(del);
       if(intent.delivery&&!term)drows=drows.filter(function(r){return /terlambat|telat|lewat/i.test(chatRowText_(r))});
-      addGroup('Delivery','Delivery','page4.html',drows,!term);
+      if(intent.delivery||!codeLike)addGroup('Delivery','Delivery','page4.html',drows,!term);
     }
   }
   if(intent.outstanding){
@@ -5005,7 +5005,7 @@ function chatSearch(query,mode){
       addGroup('Terlewat (lewat)','Outstanding','index.html',safe('Terlewat',function(){return getTerlewatLewat(Utilities.formatDate(today,tz,'yyyy-MM-dd'),false,'admin')}),!term);
     }else errors.push('Outstanding hanya untuk mode Admin');
   }
-  if(intent.kimia||intent.resep||codeLike||!specific){
+  if(intent.kimia||intent.resep||(!specific&&!codeLike)){
     if(!codeLike)addGroup('Kimia Kritikal','Kritikal','page3.html',safe('Kritikal',function(){return chatKritikal_()}),false);
     if(!codeLike)addGroup('Kimia Booked/Booking','Booking','page3.html',safe('Booking',function(){return getKimia('booking')}),false);
     if(intent.kimia||term)addGroup('Mutasi stok kimia','Mutasi','page3.html',safe('Mutasi',function(){return getKimia('mutasi')}),false);
