@@ -35,10 +35,10 @@ var mascot='<svg viewBox="0 0 100 100" aria-hidden="true"><g class="dpBob">'
 +'<rect x="70" y="24" width="26" height="19" rx="8" fill="#fff" stroke="#0369a1" stroke-width="2.5"/><path d="M76 43 L74 50 L84 43Z" fill="#fff" stroke="#0369a1" stroke-width="2"/>'
 +'<circle cx="78" cy="33.5" r="2.4" fill="#0e9db8"/><circle cx="84" cy="33.5" r="2.4" fill="#f59e0b"/><circle cx="90" cy="33.5" r="2.4" fill="#0e9db8"/></g></svg>';
 var ball=document.createElement('button');ball.id='dpChatBall';ball.type='button';
-ball.setAttribute('aria-label','Buka chatbot pencarian DyePocket (bisa digeser)');
+ball.setAttribute('aria-label','Buka DyeBot, chatbot pencarian DyePocket (bisa digeser)');
 ball.title='Tanya DyePocket - tap untuk membuka, geser untuk memindah';ball.innerHTML=mascot;
 var panel=document.createElement('section');panel.id='dpChatPanel';panel.setAttribute('aria-label','Chatbot pencarian DyePocket');
-panel.innerHTML='<div class="dpHead"><div><b>💧 Tanya DyePocket</b><small>Pencarian data · read-only · gratis</small></div>'
+panel.innerHTML='<div class="dpHead"><div><b>🧶 DyeBot</b><small>Pencarian data · read-only · gratis</small></div>'
 +'<button type="button" id="dpChatClear" title="Hapus riwayat" aria-label="Hapus riwayat chat">🗑</button>'
 +'<button type="button" id="dpChatClose" title="Tutup" aria-label="Tutup panel chat">✕</button></div>'
 +'<div id="dpChatBody"></div><div class="dpChips" id="dpChatChips"></div>'
@@ -62,7 +62,7 @@ var chipBox=panel.querySelector('#dpChatChips');
 chips.forEach(function(c){var b=document.createElement('button');b.type='button';b.textContent=c;b.onclick=function(){input.value=c;ask()};chipBox.appendChild(b)});
 try{var old=JSON.parse(localStorage.getItem(HKEY)||'[]');
 if(old.length)old.forEach(function(m){addMsg(m.who,m.text,m.cards,false)});
-else addMsg('bot','Halo! Saya maskot DyePocket 💧 Tanya apa saja tentang data aplikasi, misalnya kode lot/KIKC, warna/corak, stok kimia, packing, celup, delivery, outstanding, RPH, SOFT, plan, WOD, atau GRM. Saya hanya membaca data, tidak mengubah apa pun.',null,false)}catch(e){}
+else addMsg('bot','Halo, aku DyeBot 🧶 Tanya aku tentang lot, stok kimia, resep, packing, corak, SPK, atau data DyePocket lainnya. Aku hanya membaca data, tidak mengubah apa pun.',null,false)}catch(e){}
 var busy=false;
 function ask(){var q=input.value.trim();if(!q||busy)return;input.value='';addMsg('me',q);busy=true;sendBtn.disabled=true;
 var wait=addMsg('bot','Mencari di data DyePocket…',null,false);wake();
@@ -95,4 +95,32 @@ if(moved){var r=ball.getBoundingClientRect();var snapX=(r.left+SIZE/2<innerWidth
 ball.addEventListener('pointerup',endDrag);ball.addEventListener('pointercancel',endDrag);
 ball.addEventListener('click',function(){if(moved){moved=false;return}wake();panel.classList.toggle('dpOpen');
 if(panel.classList.contains('dpOpen')){ball.classList.remove('dpIdle');setTimeout(function(){input.focus()},60)}else wake()});
+})();
+/* DyeBot mascot: cute yarn cone (cone benang) avatar. */
+(function(){
+var b=document.getElementById('dpChatBall');if(!b)return;
+b.title='DyeBot - tap untuk membuka, geser untuk memindah';
+b.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><g class="dpBob">'
++'<defs><linearGradient id="dpYarn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset=".55" stop-color="#0e9db8"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient></defs>'
++'<ellipse cx="50" cy="94" rx="24" ry="4" fill="#0f3b57" opacity=".18"/>'
++'<path d="M22 30 Q50 20 78 30 L70 84 Q50 92 30 84 Z" fill="url(#dpYarn)" stroke="#123c6e" stroke-width="3" stroke-linejoin="round"/>'
++'<path d="M24 40 Q50 31 76 40 M26 51 Q50 42 74 51 M28 62 Q50 53 72 62 M30 73 Q50 65 70 73" fill="none" stroke="#bff3ec" stroke-width="3" stroke-linecap="round" opacity=".75"/>'
++'<path d="M30 34 L68 80 M70 34 L32 80" stroke="#0b5e73" stroke-width="2" opacity=".35"/>'
++'<rect x="38" y="10" width="24" height="15" rx="6" fill="#f5d7a1" stroke="#b7791f" stroke-width="2.5"/>'
++'<ellipse cx="50" cy="11" rx="12" ry="4" fill="#fff3d6" stroke="#b7791f" stroke-width="2"/>'
++'<circle cx="40" cy="52" r="7" fill="#fff"/><circle cx="60" cy="52" r="7" fill="#fff"/>'
++'<circle cx="41" cy="53" r="3.6" fill="#102a43"/><circle cx="61" cy="53" r="3.6" fill="#102a43"/>'
++'<circle cx="42.5" cy="51.5" r="1.3" fill="#fff"/><circle cx="62.5" cy="51.5" r="1.3" fill="#fff"/>'
++'<path d="M44 63 Q50 70 56 63 Q50 66 44 63Z" fill="#7c2d3e" stroke="#102a43" stroke-width="2" stroke-linejoin="round"/>'
++'<circle cx="30" cy="62" r="5" fill="#fda4af" opacity=".95"/><circle cx="70" cy="62" r="5" fill="#fda4af" opacity=".95"/>'
++'<path d="M24 58 Q12 52 10 42" fill="none" stroke="#123c6e" stroke-width="5" stroke-linecap="round"/>'
++'<circle cx="10" cy="40" r="6" fill="#ffe4b5" stroke="#123c6e" stroke-width="2.5"/>'
++'<path d="M76 60 Q86 66 88 74" fill="none" stroke="#123c6e" stroke-width="5" stroke-linecap="round"/>'
++'<circle cx="88" cy="76" r="5.5" fill="#ffe4b5" stroke="#123c6e" stroke-width="2.5"/>'
++'<g><rect x="68" y="6" width="28" height="20" rx="9" fill="#0e9db8" stroke="#fff" stroke-width="2.5"/>'
++'<path d="M76 26 L73 33 L84 26Z" fill="#0e9db8" stroke="#fff" stroke-width="2"/>'
++'<circle cx="77" cy="16" r="2.6" fill="#fff"/><circle cx="83" cy="16" r="2.6" fill="#fde68a"/><circle cx="89" cy="16" r="2.6" fill="#fff"/></g>'
++'</g></svg>';
+var p=document.getElementById('dpChatPanel');
+if(p)p.setAttribute('aria-label','DyeBot, chatbot pencarian DyePocket');
 })();
