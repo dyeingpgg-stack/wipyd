@@ -1,5 +1,5 @@
 /* Service worker DyePocket: cangkang aplikasi tersimpan agar cepat dibuka. Data selalu dari server. */
-const VER = 'wipyd-v183';
+const VER = 'wipyd-v184';
 const SHELL = ['./', 'index.html', 'page2.html', 'page3.html', 'page4.html', 'page5.html','chat.js','dyebot-cone-happy.png','dyebot-cone-thinking.png','dyebot-cone-sleepy.png','dyebot-cone-found.png','dyebot-wave-1.png','dyebot-wave-2.png','dyebot-wave-3.png','dyebot-wave-4.png', 'manifest.webmanifest', 'manifest-viewer.webmanifest', 'viewer.html', 'plan.html', 'manifest-planmesin.webmanifest', 'pc.html', 'manifest-pc.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
