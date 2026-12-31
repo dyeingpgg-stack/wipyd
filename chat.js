@@ -134,7 +134,7 @@ if(sc&&sc.src&&sc.src.indexOf('github.io')>=0)base=sc.src.replace(/chat\.js.*$/,
 var IMG={avatar:base+'dyebot-avatar.png',happy:base+'dyebot-happy.png',thinking:base+'dyebot-thinking.png',sleepy:base+'dyebot-sleepy.png',found:base+'dyebot-found.png'};
 Object.keys(IMG).forEach(function(k){var i=new Image();i.src=IMG[k]});
 var css='#dpChatBall{width:68px;height:68px}'
-+'#dpChatBall img.dpFace{width:100%;height:100%;object-fit:contain;pointer-events:none;animation:dpBreathe 3.4s ease-in-out infinite;transform-origin:50% 85%}'
++'#dpChatBall img.dpFace{width:100%;height:100%;object-fit:cover;border-radius:50%;background:#fff;border:2px solid #7dd3e8;box-sizing:border-box;pointer-events:none;animation:dpBreathe 3.4s ease-in-out infinite;transform-origin:50% 85%}'
 +'@keyframes dpBreathe{0%,100%{transform:translateY(0) rotate(-1.2deg) scale(1)}50%{transform:translateY(-3px) rotate(1.2deg) scale(1.025)}}'
 +'#dpChatBall.dpSquash img.dpFace{animation:dpSquash .55s ease}'
 +'@keyframes dpSquash{0%{transform:scale(1,1)}35%{transform:scale(1.14,.82) translateY(3px)}65%{transform:scale(.92,1.12) translateY(-6px)}100%{transform:scale(1,1)}}'
