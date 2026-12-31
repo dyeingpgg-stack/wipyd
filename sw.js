@@ -1,6 +1,6 @@
 /* Service worker DyePocket: cangkang aplikasi tersimpan agar cepat dibuka. Data selalu dari server. */
-const VER = 'wipyd-v182';
-const SHELL = ['./', 'index.html', 'page2.html', 'page3.html', 'page4.html', 'page5.html','chat.js','dyebot-avatar.png','dyebot-happy.png','dyebot-thinking.png','dyebot-sleepy.png','dyebot-found.png', 'manifest.webmanifest', 'manifest-viewer.webmanifest', 'viewer.html', 'plan.html', 'manifest-planmesin.webmanifest', 'pc.html', 'manifest-pc.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
+const VER = 'wipyd-v183';
+const SHELL = ['./', 'index.html', 'page2.html', 'page3.html', 'page4.html', 'page5.html','chat.js','dyebot-cone-happy.png','dyebot-cone-thinking.png','dyebot-cone-sleepy.png','dyebot-cone-found.png','dyebot-wave-1.png','dyebot-wave-2.png','dyebot-wave-3.png','dyebot-wave-4.png', 'manifest.webmanifest', 'manifest-viewer.webmanifest', 'viewer.html', 'plan.html', 'manifest-planmesin.webmanifest', 'pc.html', 'manifest-pc.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VER).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
