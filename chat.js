@@ -124,3 +124,78 @@ b.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><g class="dpBob">'
 var p=document.getElementById('dpChatPanel');
 if(p)p.setAttribute('aria-label','DyeBot, chatbot pencarian DyePocket');
 })();
+/* DyeBot alive: exact cone avatar images + expressions. */
+(function(){
+var ball=document.getElementById('dpChatBall'),panel=document.getElementById('dpChatPanel');
+if(!ball||!panel)return;
+var base='https://dyeingpgg-stack.github.io/wipyd/';
+try{var sc=document.querySelector('script[src*="chat.js"]');
+if(sc&&sc.src&&sc.src.indexOf('github.io')>=0)base=sc.src.replace(/chat\.js.*$/,'')}catch(e){}
+var IMG={avatar:base+'dyebot-avatar.png',happy:base+'dyebot-happy.png',thinking:base+'dyebot-thinking.png',sleepy:base+'dyebot-sleepy.png',found:base+'dyebot-found.png'};
+Object.keys(IMG).forEach(function(k){var i=new Image();i.src=IMG[k]});
+var css='#dpChatBall{width:68px;height:68px}'
++'#dpChatBall img.dpFace{width:100%;height:100%;object-fit:contain;pointer-events:none;animation:dpBreathe 3.4s ease-in-out infinite;transform-origin:50% 85%}'
++'@keyframes dpBreathe{0%,100%{transform:translateY(0) rotate(-1.2deg) scale(1)}50%{transform:translateY(-3px) rotate(1.2deg) scale(1.025)}}'
++'#dpChatBall.dpSquash img.dpFace{animation:dpSquash .55s ease}'
++'@keyframes dpSquash{0%{transform:scale(1,1)}35%{transform:scale(1.14,.82) translateY(3px)}65%{transform:scale(.92,1.12) translateY(-6px)}100%{transform:scale(1,1)}}'
++'#dpChatBall.dpThinking img.dpFace{animation:dpWiggle .7s ease-in-out infinite}'
++'@keyframes dpWiggle{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(4deg) translateY(-2px)}}'
++'#dpChatBall.dpJump img.dpFace{animation:dpJump .8s ease}'
++'@keyframes dpJump{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-16px) scale(1.06,.96) rotate(-3deg)}55%{transform:translateY(0) scale(1.1,.86)}75%{transform:translateY(-7px) scale(.97,1.05)}100%{transform:translateY(0)}}'
++'#dpChatBall.dpSad img.dpFace{animation:dpSad .6s ease}'
++'@keyframes dpSad{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg) translateY(2px)}75%{transform:rotate(5deg) translateY(2px)}}'
++'#dpChatBall.dpDrag img.dpFace{animation:none;transform:scale(1.1) rotate(var(--dpTilt,0deg))}'
++'.dpHead img.dpHeadFace{width:38px;height:38px;object-fit:contain;border-radius:50%;background:rgba(255,255,255,.9);padding:2px}'
++'@media (prefers-reduced-motion:reduce){#dpChatBall img.dpFace{animation:none!important}}';
+var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+ball.innerHTML='<img class="dpFace" alt="" draggable="false" src="'+IMG.avatar+'">';
+var face=ball.querySelector('img.dpFace'),head=panel.querySelector('.dpHead');
+if(head){var hi=document.createElement('img');hi.className='dpHeadFace';hi.alt='DyeBot';hi.src=IMG.avatar;head.insertBefore(hi,head.firstChild);
+var b=head.querySelector('b');if(b)b.textContent='DyeBot'}
+var state='avatar',resetTimer=null,sleepTimer=null;
+function setFace(name,holdMs){
+  state=name;face.src=IMG[name]||IMG.avatar;
+  clearTimeout(resetTimer);
+  if(holdMs)resetTimer=setTimeout(function(){setFace(panel.classList.contains('dpOpen')?'happy':'avatar')},holdMs);
+}
+function anim(cls){ball.classList.remove(cls);void ball.offsetWidth;ball.classList.add(cls);
+  setTimeout(function(){ball.classList.remove(cls)},900)}
+function scheduleSleep(){clearTimeout(sleepTimer);
+  sleepTimer=setTimeout(function(){
+    if(!panel.classList.contains('dpOpen')){setFace('sleepy');if(innerWidth<=820)ball.classList.add('dpIdle')}
+  },14000)}
+function wakeFace(){ball.classList.remove('dpIdle');setFace('happy',2600);scheduleSleep()}
+ball.addEventListener('pointerdown',function(){wakeFace();anim('dpSquash')});
+ball.addEventListener('mouseenter',wakeFace);
+ball.addEventListener('focus',wakeFace);
+ball.addEventListener('click',function(){wakeFace();anim('dpSquash')});
+var lastX=null;
+ball.addEventListener('pointermove',function(e){
+  if(ball.classList.contains('dpDrag')){
+    if(lastX!=null)ball.style.setProperty('--dpTilt',Math.max(-14,Math.min(14,(e.clientX-lastX)*1.4))+'deg');
+    lastX=e.clientX;setFace('happy');
+  }});
+ball.addEventListener('pointerup',function(){lastX=null;ball.style.setProperty('--dpTilt','0deg');anim('dpSquash');scheduleSleep()});
+var form=panel.querySelector('#dpChatForm');
+if(form)form.addEventListener('submit',function(){ball.classList.add('dpThinking');setFace('thinking')});
+panel.addEventListener('click',function(e){
+  if(e.target.closest&&e.target.closest('.dpChips button')){ball.classList.add('dpThinking');setFace('thinking')}
+  scheduleSleep();});
+var bodyEl=panel.querySelector('#dpChatBody');
+if(bodyEl&&window.MutationObserver){
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){m.addedNodes.forEach(function(n){
+      if(!n.classList||!n.classList.contains('dpBot'))return;
+      var t=n.textContent||'';
+      if(/Mencari di data/.test(t)){ball.classList.add('dpThinking');setFace('thinking')}
+      else if(/^Ditemukan/.test(t.trim())){ball.classList.remove('dpThinking');setFace('found',2200);anim('dpJump');scheduleSleep()}
+      else if(/Tidak ditemukan|Maaf/.test(t)){ball.classList.remove('dpThinking');setFace('avatar');anim('dpSad');scheduleSleep()}
+    })});
+  }).observe(bodyEl,{childList:true});
+}
+new MutationObserver(function(){
+  if(ball.classList.contains('dpIdle')&&state!=='thinking')setFace('sleepy');
+}).observe(ball,{attributes:true,attributeFilter:['class']});
+setFace('happy',2400);scheduleSleep();
+window.__dyebotSetFace=setFace;
+})();
