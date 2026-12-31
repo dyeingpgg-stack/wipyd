@@ -6,14 +6,14 @@ if(!API){try{API=WIPYD_API_URL}catch(e){}}
 if(!API){try{API=API_URL}catch(e){}}
 if(!API){try{API=window.API_URL||''}catch(e){}}if(!API)API='https://script.google.com/macros/s/AKfycby_FjqP-r7R63aRuICe09j7UNpex4T5ZCuitE7g_1v9VhMwmm0udgFsrDPTjnMOcL2y1Q/exec';
 var MODE=(document.documentElement.getAttribute('data-mode')||'admin');try{var qs=new URLSearchParams(location.search);if(qs.get('mode'))MODE=qs.get('mode');else if(/viewer\.html/.test(location.pathname))MODE='viewer';else if(/pc\.html/.test(location.pathname))MODE='pc'}catch(e){}
-var css='#dpChatBall{position:fixed;z-index:99990;width:62px;height:62px;border:none;background:transparent;padding:0;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;transition:left .28s ease,top .28s ease,opacity .45s ease,transform .45s ease;filter:drop-shadow(0 6px 14px rgba(2,80,110,.35))}'
-+'#dpChatBall:focus-visible{outline:3px solid #f5b301;outline-offset:3px;border-radius:50%}'
-+'#dpChatBall.dpIdle{opacity:.42;transform:scale(.86)}#dpChatBall.dpDrag{transition:none;opacity:1;transform:scale(1.06)}'
+var css='#dpChatBall{position:fixed;z-index:99990;width:76px;height:90px;border:none;background:transparent;padding:0;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;transition:left .28s ease,top .28s ease,opacity .45s ease,transform .45s ease;filter:drop-shadow(0 6px 14px rgba(2,80,110,.35))}'
++'#dpChatBall:focus-visible{outline:3px solid #f5b301;outline-offset:3px;border-radius:20px}'
++'#dpChatBall:hover img.dpFace{animation-duration:1.5s;filter:drop-shadow(0 9px 10px rgba(2,32,48,.55))}#dpChatBall.dpIdle{opacity:.42;transform:scale(.86)}#dpChatBall.dpDrag{transition:none;opacity:1;transform:scale(1.06)}'
 +'#dpChatBall svg{width:100%;height:100%;display:block;pointer-events:none}'
 +'#dpChatBall .dpBob{animation:dpBob 3.2s ease-in-out infinite;transform-origin:50% 60%}@keyframes dpBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}'
 +'@media (prefers-reduced-motion:reduce){#dpChatBall .dpBob{animation:none}}'
 +'#dpChatPanel{position:fixed;z-index:99991;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));width:min(390px,calc(100vw - 24px));height:min(560px,calc(100dvh - 120px));background:#f4fafc;border-radius:20px;box-shadow:0 18px 50px rgba(3,60,90,.35);display:none;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}'
-+'#dpChatPanel.dpOpen{display:flex}.dpHead{background:linear-gradient(135deg,#0e7490,#0369a1);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}'
++'#dpChatPanel.dpOpen{display:flex;animation:dpPanelIn .3s cubic-bezier(.2,1.4,.4,1)}@keyframes dpPanelIn{from{opacity:0;transform:translateY(16px) scale(.95)}to{opacity:1;transform:none}}.dpHead{background:linear-gradient(135deg,#0e7490,#0369a1);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}'
 +'.dpHead b{font-size:15px}.dpHead small{display:block;opacity:.85;font-size:11px;font-weight:400}.dpHead button{margin-left:auto;background:rgba(255,255,255,.18);color:#fff;border:none;border-radius:10px;width:34px;height:34px;font-size:16px;cursor:pointer}.dpHead button+button{margin-left:6px}'
 +'#dpChatBody{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:9px}'
 +'.dpMsg{max-width:88%;padding:9px 12px;border-radius:16px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}'
@@ -131,10 +131,10 @@ if(!ball||!panel)return;
 var base='https://dyeingpgg-stack.github.io/wipyd/';
 try{var sc=document.querySelector('script[src*="chat.js"]');
 if(sc&&sc.src&&sc.src.indexOf('github.io')>=0)base=sc.src.replace(/chat\.js.*$/,'')}catch(e){}
-var IMG={avatar:base+'dyebot-avatar.png',happy:base+'dyebot-happy.png',thinking:base+'dyebot-thinking.png',sleepy:base+'dyebot-sleepy.png',found:base+'dyebot-found.png'};
-Object.keys(IMG).forEach(function(k){var i=new Image();i.src=IMG[k]});
+var IMG={avatar:base+'dyebot-cone-happy.png',happy:base+'dyebot-cone-happy.png',thinking:base+'dyebot-cone-thinking.png',sleepy:base+'dyebot-cone-sleepy.png',found:base+'dyebot-cone-found.png'};
+var WAVE=['dyebot-wave-1.png','dyebot-wave-2.png','dyebot-wave-3.png','dyebot-wave-4.png'].map(function(f){return BASE+f});WAVE.forEach(function(u){var i=new Image();i.src=u});var wi=0,wrest=0;setInterval(function(){if(document.hidden)return;try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}var im=document.querySelector('#dpChatBall img.dpFace');if(!im)return;var s=im.src||'';if(s.indexOf('cone-happy')<0&&s.indexOf('dyebot-wave-')<0)return;if(wrest>0){wrest--;return}var seq=[0,1,2,3,2,1];im.src=WAVE[seq[wi%6]];wi++;if(wi%6===0)wrest=9},240);Object.keys(IMG).forEach(function(k){var i=new Image();i.src=IMG[k]});
 var css='#dpChatBall{width:68px;height:68px}'
-+'#dpChatBall img.dpFace{width:100%;height:100%;object-fit:cover;border-radius:50%;background:#fff;border:2px solid #7dd3e8;box-sizing:border-box;pointer-events:none;animation:dpBreathe 3.4s ease-in-out infinite;transform-origin:50% 85%}'
++'#dpChatBall img.dpFace{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 7px 8px rgba(2,32,48,.5));transition:opacity .18s ease;pointer-events:none;animation:dpBreathe 5.2s ease-in-out infinite;transform-origin:50% 85%}'
 +'@keyframes dpBreathe{0%,100%{transform:translateY(0) rotate(-1.2deg) scale(1)}50%{transform:translateY(-3px) rotate(1.2deg) scale(1.025)}}'
 +'#dpChatBall.dpSquash img.dpFace{animation:dpSquash .55s ease}'
 +'@keyframes dpSquash{0%{transform:scale(1,1)}35%{transform:scale(1.14,.82) translateY(3px)}65%{transform:scale(.92,1.12) translateY(-6px)}100%{transform:scale(1,1)}}'
@@ -145,7 +145,7 @@ var css='#dpChatBall{width:68px;height:68px}'
 +'#dpChatBall.dpSad img.dpFace{animation:dpSad .6s ease}'
 +'@keyframes dpSad{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg) translateY(2px)}75%{transform:rotate(5deg) translateY(2px)}}'
 +'#dpChatBall.dpDrag img.dpFace{animation:none;transform:scale(1.1) rotate(var(--dpTilt,0deg))}'
-+'.dpHead img.dpHeadFace{width:38px;height:38px;object-fit:contain;border-radius:50%;background:rgba(255,255,255,.9);padding:2px}'
++'.dpHead img.dpHeadFace{width:38px;height:38px;object-fit:contain;border-radius:20px;background:rgba(255,255,255,.9);padding:2px}'
 +'@media (prefers-reduced-motion:reduce){#dpChatBall img.dpFace{animation:none!important}}';
 var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 ball.innerHTML='<img class="dpFace" alt="" draggable="false" src="'+IMG.avatar+'">';
