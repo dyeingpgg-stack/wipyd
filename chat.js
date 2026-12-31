@@ -38,7 +38,7 @@ var ball=document.createElement('button');ball.id='dpChatBall';ball.type='button
 ball.setAttribute('aria-label','Buka DyeBot, chatbot pencarian DyePocket (bisa digeser)');
 ball.title='Tanya DyePocket - tap untuk membuka, geser untuk memindah';ball.innerHTML=mascot;
 var panel=document.createElement('section');panel.id='dpChatPanel';panel.setAttribute('aria-label','Chatbot pencarian DyePocket');
-panel.innerHTML='<div class="dpHead"><div><b>🧶 DyeBot</b><small>Pencarian data</small></div>'
+panel.innerHTML='<div class="dpHead"><div><b>DyeBot</b><small>Pencarian data</small></div>'
 +'<button type="button" id="dpChatClear" title="Hapus riwayat" aria-label="Hapus riwayat chat">🗑</button>'
 +'<button type="button" id="dpChatClose" title="Tutup" aria-label="Tutup panel chat">✕</button></div>'
 +'<div id="dpChatBody"></div><div class="dpChips" id="dpChatChips"></div>'
@@ -62,7 +62,7 @@ var chipBox=panel.querySelector('#dpChatChips');
 chips.forEach(function(c){var b=document.createElement('button');b.type='button';b.textContent=c;b.onclick=function(){input.value=c;ask()};chipBox.appendChild(b)});
 try{var old=JSON.parse(localStorage.getItem(HKEY)||'[]');
 if(old.length)old.forEach(function(m){addMsg(m.who,m.text,m.cards,false)});
-else addMsg('bot','Halo, aku DyeBot 🧶 Tanya aku tentang lot, stok kimia, resep, packing, corak, SPK, atau data DyePocket lainnya. Aku hanya membaca data, tidak mengubah apa pun.',null,false)}catch(e){}
+else addMsg('bot','Halo, aku DyeBot Tanya aku tentang lot, stok kimia, resep, packing, corak, SPK, atau data DyePocket lainnya. Aku hanya membaca data, tidak mengubah apa pun.',null,false)}catch(e){}
 var busy=false;
 function ask(){var q=input.value.trim();if(!q||busy)return;input.value='';addMsg('me',q);busy=true;sendBtn.disabled=true;
 var wait=addMsg('bot','Mencari di data DyePocket…',null,false);wake();
@@ -132,7 +132,7 @@ var base='https://dyeingpgg-stack.github.io/wipyd/';
 try{var sc=document.querySelector('script[src*="chat.js"]');
 if(sc&&sc.src&&sc.src.indexOf('github.io')>=0)base=sc.src.replace(/chat\.js.*$/,'')}catch(e){}
 var IMG={avatar:base+'dyebot-cone-happy.png',happy:base+'dyebot-cone-happy.png',thinking:base+'dyebot-cone-thinking.png',sleepy:base+'dyebot-cone-sleepy.png',found:base+'dyebot-cone-found.png'};
-var WAVE=['dyebot-wave-1.png','dyebot-wave-2.png','dyebot-wave-3.png','dyebot-wave-4.png'].map(function(f){return BASE+f});(window.requestIdleCallback||function(f){setTimeout(f,2500)})(function(){WAVE.forEach(function(u){var i=new Image();i.src=u})});var wi=0,wrest=0;setInterval(function(){if(document.hidden)return;try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}var im=document.querySelector('#dpChatBall img.dpFace');if(!im)return;var s=im.src||'';if(s.indexOf('cone-happy')<0&&s.indexOf('dyebot-wave-')<0)return;if(wrest>0){wrest--;return}var seq=[0,1,2,3,2,1];im.src=WAVE[seq[wi%6]];wi++;if(wi%6===0)wrest=9},240);Object.keys(IMG).forEach(function(k){var i=new Image();i.src=IMG[k]});
+var WAVE=['dyebot-wave-1.png','dyebot-wave-2.png','dyebot-wave-3.png','dyebot-wave-4.png'].map(function(f){return base+f});(window.requestIdleCallback||function(f){setTimeout(f,2500)})(function(){WAVE.forEach(function(u){var i=new Image();i.src=u})});var wi=0,wrest=0;setInterval(function(){if(document.hidden)return;try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}var im=document.querySelector('#dpChatBall img.dpFace');if(!im)return;var s=im.src||'';if(s.indexOf('cone-happy')<0&&s.indexOf('dyebot-wave-')<0)return;if(wrest>0){wrest--;return}var seq=[0,1,2,3,2,1];im.src=WAVE[seq[wi%6]];wi++;if(wi%6===0)wrest=9},240);Object.keys(IMG).forEach(function(k){var i=new Image();i.src=IMG[k]});
 var css='#dpChatBall{width:68px;height:68px}'
 +'#dpChatBall img.dpFace{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 7px 8px rgba(2,32,48,.5));transition:opacity .18s ease;pointer-events:none;animation:dpBreathe 5.2s ease-in-out infinite;transform-origin:50% 85%}'
 +'@keyframes dpBreathe{0%,100%{transform:translateY(0) rotate(-1.2deg) scale(1)}50%{transform:translateY(-3px) rotate(1.2deg) scale(1.025)}}'
