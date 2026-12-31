@@ -4975,7 +4975,7 @@ function chatSearch(query,mode){
   if(term&&(!specific||intent.wod||intent.corak))
     addGroup('WOD','WOD','index.html',safe('WOD',function(){return cariWod(term)}),true);
   if(intent.plan&&!term)
-    addGroup('Plan hari ini','Plan Harian','index.html',safe('Plan hari ini',function(){return getPlanHari(dmy(today),'latest')}),false);
+    addGroup('Plan hari ini','Plan Harian','index.html',safe('Plan hari ini',function(){return getPlanHari(Utilities.formatDate(today,tz,'yyyy-MM-dd'),'latest')}),false);
   if(!specific||intent.celup)
     addGroup('Celup (CLP)','CLP','index.html',safe('Celup',function(){return getList('clp')}),false);
   if(!specific||intent.grm)
@@ -4988,7 +4988,7 @@ function chatSearch(query,mode){
     addGroup('RPH / Realisasi','RPH','page4.html',safe('RPH',function(){return getSheetList('rph',false,'','',term)}),!!term);
   if(!specific||intent.soft||intent.supplier){
     addGroup('SOFT','SOFT','page4.html',safe('SOFT',function(){return getSheetList('soft',false,'','',term)}),!!term);
-    if(intent.soft&&!term)addGroup('SOFT hari ini','SOFT harian','page4.html',safe('SOFT hari ini',function(){return getSoftHari(dmy(today))}),false);
+    if(intent.soft&&!term)addGroup('SOFT hari ini','SOFT harian','page4.html',safe('SOFT hari ini',function(){return getSoftHari(Utilities.formatDate(today,tz,'yyyy-MM-dd'))}),false);
     if(intent.supplier)addGroup('Referensi supplier/benang','SOFT ref','page4.html',safe('Supplier',function(){return getSoftRef()}),false);
   }
   if(intent.delivery||intent.outstanding||(term&&!specific)){
@@ -5001,8 +5001,8 @@ function chatSearch(query,mode){
   }
   if(intent.outstanding){
     if(mode==='admin'){
-      addGroup('Outstanding / Terlewat','Outstanding','index.html',safe('Outstanding',function(){return getTerlewat(dmy(today),false,'admin')}),!term);
-      addGroup('Terlewat (lewat)','Outstanding','index.html',safe('Terlewat',function(){return getTerlewatLewat(dmy(today),false,'admin')}),!term);
+      addGroup('Outstanding / Terlewat','Outstanding','index.html',safe('Outstanding',function(){return getTerlewat(Utilities.formatDate(today,tz,'yyyy-MM-dd'),false,'admin')}),!term);
+      addGroup('Terlewat (lewat)','Outstanding','index.html',safe('Terlewat',function(){return getTerlewatLewat(Utilities.formatDate(today,tz,'yyyy-MM-dd'),false,'admin')}),!term);
     }else errors.push('Outstanding hanya untuk mode Admin');
   }
   if(!specific||intent.kimia||intent.resep){
