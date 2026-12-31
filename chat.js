@@ -5,7 +5,7 @@ var API='';try{API=window.WIPYD_API_URL||''}catch(e){}
 if(!API){try{API=WIPYD_API_URL}catch(e){}}
 if(!API){try{API=API_URL}catch(e){}}
 if(!API){try{API=window.API_URL||''}catch(e){}}
-var MODE='admin';try{var qs=new URLSearchParams(location.search);if(qs.get('mode'))MODE=qs.get('mode');else if(/viewer\.html/.test(location.pathname))MODE='viewer';else if(/pc\.html/.test(location.pathname))MODE='pc'}catch(e){}
+var MODE=(document.documentElement.getAttribute('data-mode')||'admin');try{var qs=new URLSearchParams(location.search);if(qs.get('mode'))MODE=qs.get('mode');else if(/viewer\.html/.test(location.pathname))MODE='viewer';else if(/pc\.html/.test(location.pathname))MODE='pc'}catch(e){}
 var css='#dpChatBall{position:fixed;z-index:99990;width:62px;height:62px;border:none;background:transparent;padding:0;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;transition:left .28s ease,top .28s ease,opacity .45s ease,transform .45s ease;filter:drop-shadow(0 6px 14px rgba(2,80,110,.35))}'
 +'#dpChatBall:focus-visible{outline:3px solid #f5b301;outline-offset:3px;border-radius:50%}'
 +'#dpChatBall.dpIdle{opacity:.42;transform:scale(.86)}#dpChatBall.dpDrag{transition:none;opacity:1;transform:scale(1.06)}'
