@@ -4922,7 +4922,7 @@ function chatKritikal_(){
   });
   return out;
 }
-function chatSearch(query,mode){
+function chatSearchSlow_(query,mode){
   var q=String(query||'').trim();
   var help='Contoh: "lot AHN26J001 di mana", "stok kimia soda", "outstanding hari ini", "packing hari ini", "celup mesin 5", "delivery terlewat", "corak AP01A", "resep lot …", "stok SOFT", "plan hari ini", "WOD …", "GRM …".';
   if(q.length<3)return{answer:'Pertanyaannya terlalu pendek. Sebutkan kode lot/KIKC, warna, nama kimia, atau kata kunci data. '+help,cards:[]};
@@ -5041,4 +5041,4 @@ function chatSearch(query,mode){
   if(errors.length)answer+=' Catatan: '+errors.slice(0,2).join('; ')+'.';
   return{answer:answer,cards:cards,groups:summary};
 }
-API_FUNCS.chatSearch=function(a){return chatSearch(a[0],a[1])};
+function chatFastLot_(term){try{var sh=SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(SHEET_JAWABAN);if(!sh)return null;var lr=sh.getLastRow(),lc=sh.getLastColumn();var head=sh.getRange(1,1,1,lc).getDisplayValues()[0];var found=sh.getRange(2,3,Math.max(1,lr-1),1).createTextFinder(term).matchEntireCell(true).findAll();var rows=[];for(var j=Math.max(0,found.length-12);j<found.length;j++){var vals=sh.getRange(found[j].getRow(),1,1,lc).getDisplayValues()[0];var o={};for(var c=0;c<lc;c++){if(head[c]&&vals[c])o[head[c]]=vals[c]}rows.push(o)}return rows}catch(e){return null}} function chatSearch(query,mode){var q=String(query||'').trim();var cache=CacheService.getScriptCache();var key='dyebot:'+(mode||'')+':'+q.toLowerCase().replace(/\s+/g,' ');try{var hit=cache.get(key);if(hit)return JSON.parse(hit)}catch(e){}var res=null;var m=q.match(/[A-Za-z]{2,}\d[A-Za-z0-9]*/);if(m&&!/kimia|resep|packing|corak|outstanding|delivery|celup|plan|wod|soft|rph|grm|spk/i.test(q)){var term=m[0].toUpperCase();var rows=chatFastLot_(term);if(rows){if(rows.length){res={answer:'Ditemukan WIP / Posisi Lot '+rows.length+' untuk "'+term+'". Berikut hasil teratasnya (indeks cepat, read-only):',cards:rows.slice(-4).map(function(r){return chatCard_(term,'WIP / Posisi Lot','index',r)}),groups:[{name:'WIP / Posisi Lot',count:rows.length}]}}else{var kr=[];try{kr=chatKritikal_().filter(function(r){return JSON.stringify(r).toUpperCase().indexOf(term)>=0})}catch(e){}if(kr.length){res={answer:'Ditemukan Kimia Kritikal '+kr.length+' untuk kode "'+term+'".',cards:kr.slice(0,4).map(function(r){return chatCard_(term,'Kimia Kritikal','page3',r)}),groups:[{name:'Kimia Kritikal',count:kr.length}]}}else{res={answer:'Tidak ditemukan lot/KIKC atau Kode ERP kimia "'+term+'" di data DyePocket. Coba periksa lagi kodenya, atau tanya contoh: lot AHN26L329 di mana, stok kimia soda, Outstanding hari ini.',cards:[],groups:[]}}}}}}if(!res)res=chatSearchSlow_(query,mode);try{var s=JSON.stringify(res);if(s.length<90000)cache.put(key,s,600)}catch(e){}return res} API_FUNCS.chatSearch=function(a){return chatSearch(a[0],a[1])};
